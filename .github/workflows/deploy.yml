@@ -8,7 +8,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
-      APP: ${{ vars.FLY_APP }}
+      APP: ${{ vars.FLY_APP || 'avenzo-war' }}
     steps:
       - uses: actions/checkout@v4
       - uses: superfly/flyctl-actions/setup-flyctl@master
@@ -21,7 +21,7 @@ jobs:
           flyctl secrets set --stage -a "$APP" \
             BOT_TOKEN="${{ secrets.BOT_TOKEN }}" \
             REWARD_SECRET="${{ secrets.REWARD_SECRET }}" \
-            ADSGRAM_BLOCK_ID="${{ vars.ADSGRAM_BLOCK_ID }}" \
+            ADSGRAM_BLOCK_ID="${{ vars.ADSGRAM_BLOCK_ID || secrets.ADSGRAM_BLOCK_ID }}" \
             ADSGRAM_INT_ID="${{ vars.ADSGRAM_INT_ID }}" \
             APP_URL="https://$APP.fly.dev"
       - run: flyctl deploy --remote-only --ha=false -a "$APP"
