@@ -14,7 +14,7 @@ jobs:
       - uses: superfly/flyctl-actions/setup-flyctl@master
       - name: Ilova va diskni tayyorlash
         run: |
-          flyctl status -a "$APP" >/dev/null 2>&1 || flyctl apps create "$APP"
+          flyctl status -a "$APP" >/dev/null 2>&1 || flyctl apps create "$APP" --org "${{ vars.FLY_ORG || 'personal' }}"
           flyctl volumes list -a "$APP" | grep -qw data || flyctl volumes create data -a "$APP" -r fra -s 1 -y
       - name: Maxfiy sozlamalar
         run: |
