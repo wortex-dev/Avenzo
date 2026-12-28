@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#08173a">
+<title>Country War: New Year Cup</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=Unbounded:wght@600;800&display=swap" rel="stylesheet">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.1.18/dist/lenis.min.js"></script>
+<script src="https://sad.adsgram.ai/js/sad.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<style type="text/tailwindcss">
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+</style>
+<script src="https://cdn.jsdelivr.net/npm/motion@11/dist/motion.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/howler/2.2.4/howler.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie_light.min.js"></script>
+<style>
+:root{--night:#08173a;--sky:#1a3a78;--snow:#f4f8ff;--mist:#a9bbe0;--berry:#e8343f;--gold:#ffcd6b;--pine:#0f7a5c}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{font-family:Manrope,system-ui,sans-serif;color:var(--snow);background:radial-gradient(120% 70% at 50% 0,var(--sky),var(--night) 70%);background-color:var(--night);user-select:none;-webkit-user-select:none}
+h1,h2,.num{font-family:Unbounded,Manrope,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+main{position:relative;height:100vh;height:var(--tg-viewport-stable-height,100dvh);max-width:460px;margin:auto;display:flex;flex-direction:column;
+ padding:calc(var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px)) 16px calc(var(--tg-safe-area-inset-bottom,0px) + 12px)}
+.garland{height:26px;flex:none;width:100%;overflow:visible}
+.garland circle{animation:tw 2.4s ease-in-out infinite}
+.garland circle:nth-of-type(3n+1){fill:var(--berry)}.garland circle:nth-of-type(3n+2){fill:var(--gold);animation-delay:.8s}.garland circle:nth-of-type(3n){fill:#5fe0b4;animation-delay:1.6s}
+@keyframes tw{50%{opacity:.35}}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:2px 0 8px}
+h1{font-size:17px;line-height:1.2}
+#mute{background:#ffffff14;border:0;border-radius:50%;width:38px;height:38px;font-size:17px;color:inherit}
+section{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px}
+[hidden]{display:none!important}
+button{font:800 16px Manrope,system-ui,sans-serif;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.btn{width:100%;border:0;border-radius:18px;padding:15px;color:var(--snow);background:#ffffff17;flex:none}
+.btn:active{transform:scale(.97)}
+.main{background:var(--berry);box-shadow:0 5px 0 #9e1a2b,0 12px 28px #e8343f55;font-size:18px}
+.btn:disabled{opacity:.5;box-shadow:none}
+.row{display:flex;gap:10px;flex:none}
+#clock{display:flex;justify-content:center;align-items:baseline;gap:14px;flex:none}
+#clock b{font-size:clamp(22px,7.5vw,30px);color:var(--gold)}
+#clock small{color:var(--mist);font-size:11px;margin-left:2px}
+.sub{text-align:center;color:var(--mist);font-size:13px;flex:none}
+.card{flex:1;min-height:0;display:flex;flex-direction:column;background:#ffffff0f;border:1px solid #ffffff1f;border-radius:22px;padding:12px 4px 4px 14px}
+h2{font-size:14px;margin-bottom:6px;flex:none}
+#scroll{flex:1;min-height:0;overflow-y:auto;padding-right:10px;overscroll-behavior:contain;scrollbar-width:none}
+li{list-style:none;position:relative;display:flex;gap:10px;align-items:center;padding:9px 10px;border-radius:12px;font-weight:700;font-size:14px;overflow:hidden}
+li i{position:absolute;inset:0 auto 0 0;background:#ffffff12;z-index:0}
+li span,li b{position:relative;white-space:nowrap}
+li span:nth-of-type(2){overflow:hidden;text-overflow:ellipsis;flex:1}
+li.mine{box-shadow:inset 0 0 0 2px var(--gold)}
+li:first-child i{background:#ffcd6b33}
+.empty{color:var(--mist);text-align:center;padding:18px 8px;font-weight:500}
+.center{justify-content:center;text-align:center}
+.tree{font-size:min(22vh,120px);line-height:1.15}
+.big{font-size:clamp(24px,7vw,32px);line-height:1.2}
+select{width:100%;padding:15px;border-radius:18px;border:0;font:700 17px Manrope,system-ui;background:var(--snow);color:var(--night)}
+#hud{display:flex;justify-content:space-between;font-size:22px;flex:none}
+#bar{height:8px;border-radius:9px;background:#ffffff1c;overflow:hidden;flex:none}
+#bar i{display:block;height:100%;background:var(--gold);transform-origin:left}
+.arena{flex:1;min-height:0;container-type:size;display:flex;align-items:center;justify-content:center}
+#grid{width:min(100cqw,100cqh);aspect-ratio:1;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:10px}
+.cell{border:0;border-radius:26px;background:#ffffff12;box-shadow:inset 0 -5px 0 #ffffff14;display:flex;align-items:center;justify-content:center;touch-action:none;position:relative}
+.orb{width:66%;aspect-ratio:1;border-radius:50%;position:relative;animation:pop .18s cubic-bezier(.3,1.8,.5,1);pointer-events:none}
+.orb.good{background:radial-gradient(circle at 32% 30%,#ffe9b5,var(--gold) 35%,#c97a12)}
+.orb.good::before{content:"";position:absolute;top:-10%;left:38%;width:24%;height:15%;border-radius:3px;background:#dfe7f7}
+.orb.coal{background:radial-gradient(circle at 35% 30%,#67718a,#1b2030 60%,#05070d);border-radius:42% 58% 45% 55%;box-shadow:0 0 0 3px var(--berry)}
+.orb.coal::after{content:"✕";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#ff7b84;font:800 26px system-ui}
+.pts{position:absolute;font:800 26px Unbounded,system-ui;pointer-events:none;animation:up .5s forwards}
+@keyframes pop{from{transform:scale(.2)}}
+@keyframes up{to{transform:translateY(-36px);opacity:0}}
+#toast{position:absolute;left:16px;right:16px;bottom:96px;background:var(--snow);color:var(--night);border-radius:14px;padding:12px;text-align:center;font-weight:800;font-size:14px;z-index:5;pointer-events:none}
+@media (max-height:620px){.sub{display:none}.btn{padding:11px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}canvas{display:none}}
+
+.e{width:1.25em;height:1.25em;vertical-align:-.28em;object-fit:contain;pointer-events:none}
+.tree .e{width:1.1em;height:1.1em;filter:drop-shadow(0 12px 18px #0008)}
+header h1{display:flex;gap:8px;align-items:center}header h1 .e{width:38px;height:38px}
+/* Yangi yil tugmalari: oltin hoshiya va qor qalpog'i */
+.btn{position:relative;background:linear-gradient(#17906b,#0b6148);border:2px solid var(--gold);box-shadow:0 5px 0 #063a2b}
+.btn::before{content:"";position:absolute;left:12px;right:12px;top:-3px;height:9px;pointer-events:none;
+ background:radial-gradient(circle at 8px 0,var(--snow) 8px,#0000 8.5px) repeat-x 0 0/22px 9px;border-top:3px solid var(--snow);border-radius:6px}
+.btn.main{background:repeating-linear-gradient(135deg,#e8343f 0 18px,#c41f33 18px 36px);box-shadow:0 5px 0 #7e1020,0 12px 28px #e8343f55;text-shadow:0 1px 3px #0008}
+.tabs{display:flex;gap:6px;margin:0 10px 6px 0;flex:none}
+.tabs button{flex:1;border:0;border-radius:10px;padding:7px;background:#ffffff12;color:var(--mist);font-size:13px}
+.tabs button[aria-selected=true]{background:var(--gold);color:var(--night)}
+.row .btn{flex:1 1 0;min-width:0;font-size:13px;padding:11px 4px}
+#flags{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;align-content:start}
+#flags button{border:2px solid #ffffff22;border-radius:14px;background:#ffffff10;color:inherit;font-size:11px;padding:8px 2px}
+#flags button .e{display:block;margin:0 auto 4px;width:36px;height:36px;font-size:30px}
+#flags button[aria-pressed=true]{border-color:var(--gold);background:#ffcd6b33}
+#pickscroll{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none}
+.orb{width:80%;display:flex;align-items:center;justify-content:center;font-size:min(17vw,64px)}
+.orb .e{width:100%;height:100%}
+</style>
+<link rel="stylesheet" href="/ui.css">
+</head>
+<body>
+<canvas id="snow"></canvas>
+<main>
+  <svg class="garland" viewBox="0 0 360 26" preserveAspectRatio="xMidYMin meet" aria-hidden="true">
+    <path d="M0 2Q45 26 90 4T180 4T270 4T360 2" fill="none" stroke="#3d5a9c" stroke-width="1.5"/>
+    <circle cx="22" cy="14" r="5"/><circle cx="52" cy="17" r="5"/><circle cx="108" cy="14" r="5"/><circle cx="142" cy="17" r="5"/><circle cx="198" cy="14" r="5"/><circle cx="232" cy="17" r="5"/><circle cx="288" cy="14" r="5"/><circle cx="322" cy="16" r="5"/>
+  </svg>
+  <header><h1><span data-e="🎄"></span><span>Country War<br>New Year Cup</span></h1><div class="tools"><button id="help" class="iconbtn" aria-label="How to play"><i data-lucide="circle-help">?</i></button><button id="mute" class="iconbtn" aria-label="Sound on or off">🔔</button></div></header>
+
+  <section id="load" class="center"><div class="tree" data-e="🎄"></div><p id="loadmsg">Lighting up the tree…</p></section>
+
+  <section id="pick" hidden>
+    <h2 class="big" style="text-align:center">Who do you play for?</h2>
+    <p class="sub">Your points go to this country. You can't change it later.</p>
+    <div id="pickscroll"><div id="flags"></div></div>
+    <button class="btn main" id="join" disabled>Choose a country</button>
+  </section>
+
+  <section id="home" hidden>
+    <div id="clock" aria-label="Time left until New Year"></div>
+    <p class="sub" id="status"></p>
+    <div class="card"><div class="tabs" role="tablist"><button id="t0" role="tab" aria-selected="true">Countries today</button><button id="t1" role="tab" aria-selected="false">Top players</button></div><div id="scroll"><ol id="board"></ol></div></div>
+    <button class="btn main" id="play"><i data-lucide="play"></i><span id="playtext"></span></button>
+    <div class="row"><button class="btn" id="gift"><i data-lucide="gift"></i> Gift box</button><button class="btn" id="ad"><i data-lucide="ticket"></i> +1 play</button><button class="btn" id="shield"><i data-lucide="shield"></i> Shield</button></div>
+    <button class="btn" id="share"><i data-lucide="user-plus"></i> Invite a friend: +1 play</button>
+  </section>
+
+  <section id="game" hidden>
+    <div id="hud" class="num"><span id="time"></span><span id="score"></span></div>
+    <div id="bar"><i></i></div>
+    <p class="sub">Catch the gifts. Stay away from bombs.</p>
+    <div class="arena"><div id="grid"></div></div>
+  </section>
+
+  <section id="result" class="center" hidden>
+    <div class="tree" data-e="🎆"></div>
+    <div class="num" style="font-size:min(18vw,80px);color:var(--gold)" id="won">0</div>
+    <h2 class="big" id="rtext"></h2>
+    <button class="btn main" id="dbl"><i data-lucide="zap"></i> Watch ad: double my points</button>
+    <button class="btn" id="rshare"><i data-lucide="send"></i> Call friends to help</button>
+    <button class="btn" id="back">See ranking</button>
+  </section>
+  <div id="toast" role="status" hidden></div>
+  <div id="celebrate" aria-hidden="true"></div>
+</main>
+<div id="veil" hidden></div>
+<div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheettitle" hidden>
+  <h2 id="sheettitle" class="text-center">How to play</h2>
+  <ul class="my-3 flex flex-col gap-1">
+    <li><i data-lucide="gift"></i> Each gift you catch is 1 point.</li>
+    <li><i data-lucide="bomb"></i> A bomb takes 3 points unless you have a shield.</li>
+    <li><i data-lucide="flame"></i> Play 3 days in a row for an extra daily play.</li>
+    <li><i data-lucide="clock"></i> Points count double from 23:00 to 00:00 UTC.</li>
+  </ul>
+  <div class="flex flex-col gap-3">
+    <button class="btn" id="a2hs" hidden><i data-lucide="smartphone"></i> Add to home screen</button>
+    <button class="btn main" id="close">Got it</button>
+  </div>
+</div>
+<script src="/fx.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const tg = window.Telegram?.WebApp;
+try { tg.ready(); tg.expand(); tg.disableVerticalSwipes?.(); } catch {}
+const G = window.gsap, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const names = new Intl.DisplayNames(['en'], { type: 'region' });
+const flag = c => String.fromCodePoint(...[...c].map(x => 127397 + x.charCodeAt()));
+const ref = new URLSearchParams(location.search).get('ref');
+// 3D emoji va bayroqlar; rasm yuklanmasa qurilma emojisi ko'rinadi
+function img(src, alt) {
+  const i = Object.assign(new Image(), { className: 'e', alt, src });
+  i.onerror = () => i.replaceWith(alt);
+  return i;
+}
+const em = c => img(`https://cdn.jsdelivr.net/gh/shuding/fluentui-emoji-unicode/assets/${c}_3d.png`, c);
+const fl = c => img(`https://hatscripts.github.io/circle-flags/flags/${c.toLowerCase()}.svg`, flag(c));
+const rich = (el, ...parts) => el.replaceChildren(...parts);
+document.querySelectorAll('[data-e]').forEach(el => el.append(em(el.dataset.e)));
+let tab = 0, games = 0, chosen = '';
+let me, lenis, playing = false, audio, toastTimer;
+
+function toast(text) {
+  $('toast').textContent = text; $('toast').hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, 2600);
+}
+const fail = e => toast(e.message || 'Something went wrong. Try again.');
+async function api(p, data) {
+  const r = await fetch('/api/' + p, { method: 'POST', body: JSON.stringify({ initData: tg?.initData, ...data }) });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error);
+  return j;
+}
+function beep(freq, len = .12) {
+  if (FX.muted) return;
+  try {
+    audio ||= new AudioContext();
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
+    o.type = 'triangle'; o.frequency.value = freq;
+    g.gain.setValueAtTime(.12, t); g.gain.exponentialRampToValueAtTime(.001, t + len);
+    o.connect(g).connect(audio.destination); o.start(); o.stop(t + len);
+  } catch {}
+}
+function view(id) {
+  for (const s of document.querySelectorAll('section')) s.hidden = s.id !== id;
+  if (G && !calm) G.from($(id).children, { y: 18, opacity: 0, duration: .45, stagger: .05, ease: 'power3.out', clearProps: 'all' });
+  FX.screen(id);
+}
+function render(s) {
+  me = s;
+  $('playtext').textContent = s.left ? `Play 30 seconds (${s.left} left)` : 'No plays left today';
+  $('play').disabled = !s.left;
+  const ads = !!s.blockId && s.adsLeft > 0;
+  $('ad').hidden = !ads;
+  $('gift').hidden = !ads || s.gifted;
+  $('shield').hidden = !ads || s.shield;
+  $('dbl').hidden = !ads || !s.last;
+  rich($('status'), fl(s.country), ` ${names.of(s.country)}. Best ${s.best}. `, em('🔥'), ` ${s.streak} day streak${s.shield ? '. Shield ready' : ''}${s.finalHour ? '. Final hour: x2 points!' : ''}`);
+  const rows = tab ? s.players.map(([n, c, p, mine]) => ({ c, p, mine, label: n }))
+    : s.board.map(([c, p]) => ({ c, p, mine: c === s.country, label: names.of(c) }));
+  const top = rows[0]?.p || 1;
+  $('board').replaceChildren(...rows.map((r, i) => {
+    const li = document.createElement('li');
+    if (r.mine) li.className = 'mine';
+    const bar = document.createElement('i'); bar.style.width = (r.p / top * 100) + '%';
+    const span = (...t) => { const e = document.createElement('span'); e.append(...t); return e; };
+    li.append(bar, span(i < 3 ? em(['🥇', '🥈', '🥉'][i]) : String(i + 1)), span(fl(r.c), ' ' + r.label), Object.assign(document.createElement('b'), { textContent: r.p }));
+    return li;
+  }));
+  if (!rows.length) $('board').innerHTML = '<li class="empty">No points yet. Score first and take the top spot.</li>';
+}
+function home(s) {
+  render(s); view('home'); FX.rows($('board'));
+  if (!lenis && window.Lenis) {
+    lenis = new Lenis({ wrapper: $('scroll'), content: $('board'), syncTouch: true });
+    const raf = t => { lenis.raf(t); requestAnimationFrame(raf); }; requestAnimationFrame(raf);
+  }
+  lenis?.resize();
+}
+
+// Yangi yilgacha qolgan vaqt (foydalanuvchining mahalliy vaqti)
+const target = new Date(2027, 0, 1).getTime();
+(function tick() {
+  let s = Math.max(0, Math.floor((target - Date.now()) / 1000));
+  if (!s) $('clock').innerHTML = '<b class="num">Happy 2027! 🎉</b>';
+  else {
+    const parts = [[Math.floor(s / 86400), 'd'], [Math.floor(s / 3600) % 24, 'h'], [Math.floor(s / 60) % 60, 'm'], [s % 60, 's']];
+    $('clock').innerHTML = parts.map(([v, u]) => `<span><b class="num">${String(v).padStart(2, '0')}</b><small>${u}</small></span>`).join('');
+  }
+  setTimeout(tick, 1000);
+})();
+
+// Qor
+const cv = $('snow'), cx = cv.getContext('2d');
+let flakes = [];
+function size() {
+  cv.width = innerWidth; cv.height = innerHeight;
+  flakes = Array.from({ length: 60 }, () => ({ x: Math.random() * cv.width, y: Math.random() * cv.height, r: Math.random() * 2 + .6, v: Math.random() * .6 + .25 }));
+}
+size(); addEventListener('resize', size);
+if (!calm) (function fall(t = 0) {
+  cx.clearRect(0, 0, cv.width, cv.height); cx.fillStyle = '#ffffff99';
+  for (const f of flakes) {
+    f.y = f.y > cv.height ? -4 : f.y + f.v; f.x += Math.sin(t / 1400 + f.r * 9) * .25;
+    cx.beginPath(); cx.arc(f.x, f.y, f.r, 0, 7); cx.fill();
+  }
+  requestAnimationFrame(fall);
+})();
+
+const cells = Array.from({ length: 9 }, (_, n) => {
+  const b = document.createElement('button'); b.className = 'cell'; b.setAttribute('aria-label', 'Spot ' + (n + 1)); $('grid').append(b); return b;
+});
+async function play() {
+  if (playing) return;
+  playing = true; $('play').disabled = true;
+  try {
+    const g = await api('start');
+    view('game'); FX.playing(true);
+    const taps = [], hit = new Set(), shown = Array(9).fill(-1), t0 = performance.now();
+    let pts = 0;
+    cells.forEach(c => c.replaceChildren());
+    cells.forEach((c, n) => c.onpointerdown = () => {
+      const ms = Math.round(performance.now() - t0);
+      const i = g.targets.findIndex((t, i) => t.cell === n && !hit.has(i) && ms >= t.at + 80 && ms <= t.at + g.life);
+      if (i < 0) return;
+      const coal = g.targets[i].bomb;
+      hit.add(i); taps.push({ i, ms }); const cost = g.shield ? 0 : -3;
+      pts = Math.max(0, pts + (coal ? cost : 1));
+      const tag = Object.assign(document.createElement('span'), { className: 'pts', textContent: coal ? (cost ? '−3' : 'Blocked') : '+1' });
+      tag.style.color = coal ? '#ff7b84' : '#ffcd6b';
+      c.replaceChildren(tag);
+      FX.sfx(coal ? 'bad' : 'good') || beep(coal ? 140 : 660 + pts * 8);
+      try { tg.HapticFeedback.impactOccurred(coal ? 'heavy' : 'light'); } catch {}
+      if (coal && G && !calm) G.fromTo('#grid', { x: -10 }, { x: 0, duration: .4, ease: 'elastic.out(1,.2)' });
+    });
+    await new Promise(done => (function frame() {
+      const ms = performance.now() - t0;
+      if (ms >= g.duration) return done();
+      g.targets.forEach((t, i) => {
+        const on = ms >= t.at && ms < t.at + g.life;
+        if (on && !hit.has(i) && shown[t.cell] < i) {
+          shown[t.cell] = i;
+          cells[t.cell].replaceChildren(Object.assign(document.createElement('span'), { className: 'orb' }));
+          cells[t.cell].firstChild.append(em(t.bomb ? '💣' : '🎁'));
+        } else if (!on && shown[t.cell] === i) cells[t.cell].replaceChildren();
+      });
+      $('time').textContent = `${Math.ceil((g.duration - ms) / 1000)}s`;
+      $('score').textContent = `${pts} pts`;
+      $('bar').firstChild.style.transform = `scaleX(${1 - ms / g.duration})`;
+      requestAnimationFrame(frame);
+    })());
+    cells.forEach(c => c.onpointerdown = null);
+    const s = await api('finish', { taps });
+    games++; render(s); view('result');
+    rich($('rtext'), 'points for ', fl(s.country), ' ' + names.of(s.country));
+    const n = { v: 0 };
+    if (G && !calm) G.to(n, { v: s.points, duration: 1, ease: 'power2.out', onUpdate: () => $('won').textContent = '+' + Math.round(n.v) });
+    else $('won').textContent = '+' + s.points;
+      } catch (e) { fail(e); home(await api('me').catch(() => me)); }
+  finally { playing = false; FX.playing(false); }
+}
+function share() {
+  const place = me.board.findIndex(([c]) => c === me.country) + 1;
+  const text = `${flag(me.country)} ${names.of(me.country)} ${place ? 'is #' + place : 'needs you'} in the New Year Cup 🎄 30 seconds to help us win!`;
+  const url = `https://t.me/share/url?url=${encodeURIComponent(`https://t.me/${me.bot}?start=ref_${me.uid}`)}&text=${encodeURIComponent(text)}`;
+  try { tg.openTelegramLink(url); } catch { open(url); }
+}
+$('join').onclick = () => api('country', { country: chosen, ref }).then(home).catch(fail);
+$('play').onclick = play;
+$('share').onclick = $('rshare').onclick = share;
+$('back').onclick = async () => {
+  // Har ikkinchi o'yindan keyin to'liq ekranli reklama
+  if (me.intId && games % 2 === 0) await window.Adsgram?.init({ blockId: me.intId }).show().catch(() => {});
+  home(me);
+};
+[0, 1].forEach(n => $('t' + n).onclick = () => {
+  tab = n; [0, 1].forEach(k => $('t' + k).setAttribute('aria-selected', k === n));
+  render(me); FX.rows($('board')); lenis?.scrollTo(0, { immediate: true }); lenis?.resize();
+});
+async function watch(kind, done) {
+  const btns = ['ad', 'gift', 'shield', 'dbl'].map($);
+  btns.forEach(b => b.disabled = true);
+  try {
+    const before = (await api('intent', { kind })).ads;
+    await window.Adsgram.init({ blockId: me.blockId }).show();
+    toast('Adding your reward…');
+    for (let i = 0; i < 6; i++) {
+      await new Promise(r => setTimeout(r, 1500));
+      const s = await api('me');
+      if (s.ads > before) { render(s); toast(done); FX.sfx('win') || beep(880, .3); return; }
+    }
+    toast('Reward is delayed. Reopen the game in a minute.');
+  } catch { toast('No ad available right now. Try later.'); }
+  finally { btns.forEach(b => b.disabled = false); }
+}
+$('ad').onclick = () => watch('play', 'You got +1 play');
+$('gift').onclick = () => watch('gift', 'Gift opened: extra plays added');
+$('shield').onclick = () => watch('shield', 'Shield ready for your next game');
+$('dbl').onclick = () => watch('double', 'Points doubled for your country');
+api('me').then(s => {
+  me = s;
+  if (s.country) return home(s);
+  s.countries.map(c => [names.of(c), c]).sort().forEach(([n, c]) => {
+    const b = document.createElement('button');
+    b.append(fl(c), n); b.setAttribute('aria-pressed', 'false');
+    b.onclick = () => {
+      chosen = c;
+      for (const x of $('flags').children) x.setAttribute('aria-pressed', x === b);
+      $('join').disabled = false; $('join').textContent = 'Play for ' + n;
+    };
+    $('flags').append(b);
+  });
+  view('pick');
+}).catch(e => $('loadmsg').textContent = e.message + '. Close the game and open it again.');
+</script>
+</body>
+</html>

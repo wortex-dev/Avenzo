@@ -1,0 +1,58 @@
+/* Country War dizayn tizimi: Aurora Night. Barcha ekranlar shu o'zgaruvchilardan foydalanadi. */
+:root{--night:#070b24;--sky:#23306f;--snow:#f6f8ff;--mist:#aab4e0;--berry:#ff3d5e;--gold:#ffd27a;--pine:#18c69a;--ice:#62d5ff;--violet:#8b6bff;
+ --glass:#ffffff0d;--line:#ffffff1f;--radius:20px}
+:root[data-theme=light]{--night:#eaf0ff;--sky:#bfd3ff;--snow:#121a3d;--mist:#47548a;--gold:#9a5b00;--glass:#ffffffa8;--line:#1d2b6b26}
+body{background:radial-gradient(90% 55% at 50% -5%,var(--sky),#0000 70%),radial-gradient(70% 45% at 110% 100%,#8b6bff38,#0000),radial-gradient(70% 45% at -10% 70%,#18c69a26,#0000),var(--night)}
+body::before{content:"";position:fixed;inset:-30% -30% auto;height:70%;pointer-events:none;opacity:.35;filter:blur(50px);
+ background:conic-gradient(from 90deg,#0000,#18c69a,#0000 25%,#8b6bff,#0000 55%);animation:aurora 18s ease-in-out infinite alternate}
+@keyframes aurora{to{transform:translateX(18%) rotate(8deg)}}
+header h1{letter-spacing:-.02em}
+.iconbtn{display:flex;align-items:center;justify-content:center;width:38px;height:38px;flex:none;border-radius:13px;border:1px solid var(--line);background:var(--glass);color:var(--snow)}
+.tools{display:flex;gap:8px}
+svg.lucide{width:1.15em;height:1.15em;flex:none;vertical-align:-.2em}
+
+/* Tugmalar: har bir vazifaning o'z ko'rinishi */
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;overflow:hidden;isolation:isolate;border:1px solid #ffffff40;color:#fff;border-radius:var(--radius);
+ background:var(--glass);box-shadow:inset 0 1px 0 #ffffff40,0 8px 20px #0005}
+.btn::before{display:none}
+.btn:active{transform:none;filter:brightness(1.18)}
+.btn.main{background:linear-gradient(105deg,#ff7a45,var(--berry) 45%,#c0208c);border-color:#ffd27acc;box-shadow:inset 0 1px 0 #fff6,0 10px 30px #ff3d5e66;text-shadow:0 1px 2px #0006}
+.btn.main:not(:disabled)::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,#0000 35%,#ffffff55 50%,#0000 65%);transform:translateX(-110%);animation:shine 3.6s infinite;pointer-events:none}
+@keyframes shine{40%,100%{transform:translateX(110%)}}
+#gift{background:linear-gradient(160deg,#a78bff,#5b35c9)}
+#ad{background:linear-gradient(160deg,#27d9a8,#08755f);border-radius:999px}
+#shield{background:linear-gradient(160deg,#62d5ff,#1c63b8);border-radius:14px 14px 24px 24px}
+#share,#rshare{background:var(--glass);color:var(--snow);border:1.5px solid var(--gold)}
+#a2hs{color:var(--snow)}
+#back{background:none;border-color:var(--line);color:var(--mist);box-shadow:none}
+#dbl{background:linear-gradient(110deg,#ffe29a,#ffb13d);color:#3a1d00;text-shadow:none}
+.row .btn{flex-direction:column;gap:3px;min-height:56px}
+.row .btn svg.lucide{width:20px;height:20px}
+
+/* Chuqurlikli kartochkalar */
+.card{position:relative;border:1px solid var(--line);background:linear-gradient(165deg,#ffffff1c,#ffffff05 55%),var(--glass);
+ box-shadow:inset 0 1px 0 #ffffff30,0 18px 40px #0006;transform-style:preserve-3d}
+.card::after{content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1px;pointer-events:none;
+ background:linear-gradient(130deg,var(--gold),#0000 30%,#0000 70%,var(--violet));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.tabs button{border:1px solid var(--line);background:var(--glass)}
+.tabs button[aria-selected=true]{background:linear-gradient(100deg,#ffe29a,#ffb13d);color:#2a1600}
+#clock{gap:8px}
+#clock>span{min-width:64px;text-align:center;padding:6px 4px;border-radius:14px;border:1px solid var(--line);background:var(--glass);box-shadow:inset 0 1px 0 #ffffff26}
+#flags button{box-shadow:inset 0 1px 0 #ffffff26,0 5px 12px #0004}
+.cell{border:1px solid var(--line);background:radial-gradient(circle at 50% 15%,#ffffff24,#ffffff08 70%);box-shadow:inset 0 -6px 14px #0004,0 8px 16px #0005}
+li{color:var(--snow)}
+
+/* Chaqmoq effekti */
+.bolt{position:fixed;left:0;top:0;width:0;height:0;overflow:visible;z-index:20;pointer-events:none}
+.bolt polyline{fill:none;stroke:#fff;stroke-width:2;filter:drop-shadow(0 0 4px var(--ice)) drop-shadow(0 0 9px var(--violet))}
+.lottie{width:150px;height:150px;margin:auto;flex:none}
+#celebrate{position:absolute;left:50%;top:18%;width:300px;height:300px;margin-left:-150px;pointer-events:none;z-index:4}
+
+/* Pastdan ochiladigan menyu */
+#veil{position:fixed;inset:0;background:#02041099;z-index:10}
+#sheet{position:fixed;left:0;right:0;bottom:0;max-width:460px;margin:auto;z-index:11;border-radius:28px 28px 0 0;border:1px solid var(--line);
+ background:linear-gradient(170deg,var(--sky),var(--night) 75%);padding:20px 18px calc(var(--tg-safe-area-inset-bottom,0px) + 18px);max-height:85%;overflow-y:auto}
+#sheet li{display:flex;align-items:center;gap:12px;font-weight:500;white-space:normal;padding:7px 0}
+#sheet li svg.lucide{width:20px;height:20px;color:var(--gold)}
+@media (max-height:620px){.row .btn{min-height:46px}#clock>span{padding:3px}}
+@media (prefers-reduced-motion:reduce){.bolt,#celebrate,body::before{display:none}}

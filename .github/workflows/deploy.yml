@@ -1,0 +1,27 @@
+name: Deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+      APP: ${{ vars.FLY_APP }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - name: Ilova va diskni tayyorlash
+        run: |
+          flyctl status -a "$APP" >/dev/null 2>&1 || flyctl apps create "$APP"
+          flyctl volumes list -a "$APP" | grep -qw data || flyctl volumes create data -a "$APP" -r fra -s 1 -y
+      - name: Maxfiy sozlamalar
+        run: |
+          flyctl secrets set --stage -a "$APP" \
+            BOT_TOKEN="${{ secrets.BOT_TOKEN }}" \
+            REWARD_SECRET="${{ secrets.REWARD_SECRET }}" \
+            ADSGRAM_BLOCK_ID="${{ vars.ADSGRAM_BLOCK_ID }}" \
+            ADSGRAM_INT_ID="${{ vars.ADSGRAM_INT_ID }}" \
+            APP_URL="https://$APP.fly.dev"
+      - run: flyctl deploy --remote-only --ha=false -a "$APP"
