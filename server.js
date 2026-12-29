@@ -7,8 +7,17 @@ const zlib = require('node:zlib');
 const { BOT_TOKEN, APP_URL, REWARD_SECRET, ADSGRAM_BLOCK_ID = '', ADSGRAM_INT_ID = '', PORT = 8080, DATA_DIR = './data' } = process.env;
 if (!BOT_TOKEN || !REWARD_SECRET) throw new Error('BOT_TOKEN va REWARD_SECRET kerak');
 
-const FREE_PLAYS = 5, GAME_MS = 30000, STEP_MS = 600, LIFE_MS = 900, MAX_ADS = 10, MAX_INVITES = 5;
+const FREE_PLAYS = 5, GAME_MS = 30000, STEP_MS = 600, LIFE_MS = 900, MAX_ADS = 20, MAX_INVITES = 5;
 const COUNTRIES = 'UZ KZ KG TJ TM RU UA BY TR AZ AM GE IR IQ SA AE EG MA DZ NG KE ET ZA IN PK BD ID MY PH VN TH CN JP KR US CA MX BR AR CO PE VE CL GB DE FR IT ES PT NL PL RO CZ SE NO FI CH AT GR IL AF MN AU'.split(' ');
+// Omad g'ildiragi: [turi, miqdor, og'irlik]
+const PRIZES = [['points', 10, 22], ['plays', 1, 20], ['hints', 2, 14], ['points', 25, 14], ['shield', 1, 10], ['boost', 1, 9], ['plays', 2, 7], ['points', 50, 4]];
+// Kunlik vazifalar: [id, matn, maqsad, sovg'a turi, miqdor]
+const QUESTS = [
+  ['variety', 'Play 3 different games', 3, 'plays', 1],
+  ['score', 'Score 60 points today', 60, 'spins', 1],
+  ['wheel', 'Spin the lucky wheel', 1, 'hints', 2],
+  ['chat', 'Answer 3 times in a chat game', 3, 'plays', 2],
+];
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 const HOOK_SECRET = sha('hook' + BOT_TOKEN);
 let botName = '';
@@ -32,8 +41,11 @@ function getUser(id) {
   const day = today();
   if (db.day !== day) { db.day = day; db.scores = {}; dirty = true; }
   const u = db.users[id] ||= { country: '', day, best: 0, streak: 0 };
-  if (u.day !== day) Object.assign(u, { day, used: 0, bonus: 0, today: 0, ads: 0, invites: 0, gifted: false, last: 0, game: null, intent: null });
-  for (const k of ['used', 'bonus', 'today', 'ads', 'invites', 'last']) u[k] ||= 0;
+  if (u.day !== day) Object.assign(u, { day, used: 0, bonus: 0, today: 0, ads: 0, invites: 0, kinds: [], chat: 0, spun: 0, claimed: [], gifted: false, last: 0, game: null, intent: null });
+  for (const k of ['used', 'bonus', 'today', 'ads', 'invites', 'last', 'spins', 'chat', 'spun', 'hints']) u[k] ||= 0;
+  u.kinds ||= []; u.claimed ||= [];
+  // Har kuni 1 ta bepul aylantirish
+  if (u.spinDay !== day) { u.spinDay = day; u.spins++; dirty = true; }
   if (u.lastPlay !== day && u.lastPlay !== yesterday()) u.streak = 0;
   return u;
 }
@@ -65,6 +77,20 @@ function ranking(u) {
   const all = Object.values(db.users).filter(x => x.day === db.day && x.today > 0).sort((a, b) => b.today - a.today);
   return { players: all.slice(0, 20).map(x => [x.name, x.country, x.today, x === u]), myRank: all.indexOf(u) + 1, online: all.length };
 }
+const progress = (u, id) => ({ variety: u.kinds.length, score: u.today, wheel: u.spun, chat: u.chat })[id];
+const quests = u => QUESTS.map(([id, text, need, kind, n]) => ({ id, text, need, kind, n, have: Math.min(need, progress(u, id)), claimed: u.claimed.includes(id) }));
+function give(u, kind, n) {
+  if (kind === 'plays') u.bonus += n;
+  else if (kind === 'spins') u.spins += n;
+  else if (kind === 'hints') u.hints += n;
+  else if (kind === 'shield') u.shield = true;
+  else if (kind === 'spin') u.spins++;
+  else if (kind === 'boost') u.boost = true;
+  else if (kind === 'hint') u.hints += 2;
+  else if (kind === 'boost') u.boost = true;
+  else if (u.country) addPoints(u, n);
+  dirty = true;
+}
 const full = scores => COUNTRIES.map(c => [c, scores[c] || 0]).sort((a, b) => b[1] - a[1]);
 const state = (u, id) => ({
 
@@ -75,6 +101,7 @@ const state = (u, id) => ({
   total: full(db.total || {}),
   today: u.today,
   ...ranking(u),
+  spins: u.spins, hints: u.hints, boost: !!u.boost, quests: quests(u), prizes: PRIZES.map(p => [p[0], p[1]]), inline,
   countries: COUNTRIES, blockId: ADSGRAM_BLOCK_ID, intId: ADSGRAM_INT_ID, bot: botName,
 });
 
@@ -115,6 +142,7 @@ function score(game, taps) {
   return n;
 }
 
+const gamesModule = require('./games');
 const games = require('./games')({ targets, catchScore: score, GAME_MS, LIFE_MS });
 
 const send = (res, code, data, type = 'application/json') => {
@@ -126,14 +154,29 @@ async function body(req) {
   for await (const c of req) { s += c; if (s.length > 20000) throw new Error('katta'); }
   return JSON.parse(s || '{}');
 }
-const tg = (method, data) => fetch(`https://api.telegram.org/bot${BOT_TOKEN}/${method}`, {
+const tg = (method, data) => fetch(`${process.env.TG_API || 'https://api.telegram.org'}/bot${BOT_TOKEN}/${method}`, {
   method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data),
 }).then(r => r.json());
+
+// Chat ichidagi o'yinlar
+const chat = require('./chat')({
+  db, tg, quiz: gamesModule.QUIZ, dirty: () => { dirty = true; },
+  appLink: owner => `https://t.me/${botName}/play?startapp=ref_${owner}`,
+  onPlayed: id => { if (db.users[id]) { const u = getUser(id); u.chat++; } },
+});
+// BotFather'da inline rejim keyin yoqilsa ham sezib olamiz
+let inline = false, checked = 0;
+async function checkBot() {
+  if (inline || !APP_URL || Date.now() - checked < 60000) return;
+  checked = Date.now();
+  try { const me = (await tg('getMe', {})).result; botName = me.username; inline = !!me.supports_inline_queries; }
+  catch (e) { console.error('Telegram:', e.message); }
+}
 
 // Faqat ro'yxatdagi statik fayllar beriladi
 const STATIC = Object.fromEntries([
   ['ui.css', 'text/css'], ['fx.js', 'text/javascript'], ['play.js', 'text/javascript'], ['icons.js', 'text/javascript'], ['burst.json', 'application/json'],
-  ...['tap', 'good', 'bad', 'win', 'open'].map(n => [`sfx/${n}.wav`, 'audio/wav']),
+  ...['tap', 'good', 'bad', 'win', 'open', 'tick', 'reward'].map(n => [`sfx/${n}.wav`, 'audio/wav']),
 ].map(([f, type]) => ['/' + f, { type, data: fs.readFileSync(path.join(__dirname, 'public', f)) }]));
 
 // Matnli fayllar siqib yuboriladi: telefonda tezroq ochiladi
@@ -167,12 +210,17 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'POST' && url.pathname === '/webhook') {
       if (req.headers['x-telegram-bot-api-secret-token'] !== HOOK_SECRET) return send(res, 403, {});
-      const m = (await body(req)).message;
+      const update = await body(req);
+      if (update.inline_query || update.callback_query) {
+        await chat(update).catch(e => console.error('Chat:', e.message));
+        return send(res, 200, {});
+      }
+      const m = update.message;
       const ref = m?.text?.match(/^\/start ref_(\d+)$/)?.[1];
       const link = ref ? `${APP_URL}?ref=${ref}` : APP_URL;
       if (m?.text?.startsWith('/start')) await tg('sendMessage', {
         chat_id: m.chat.id, parse_mode: 'HTML',
-        text: '🎄 <b>Avenzo Battleworld: New Year Cup</b>\n\n5 games. One country. Lift your flag to the top of the world before midnight ✨',
+        text: '🎄 <b>Avenzo Battleworld: New Year Cup</b>\n\n7 games. One country. Lift your flag to the top of the world before midnight ✨',
         reply_markup: { inline_keyboard: [[{ text: '🎮 Play for my country', web_app: { url: link } }]] },
       });
       return send(res, 200, {});
@@ -185,6 +233,7 @@ const server = http.createServer(async (req, res) => {
       const { id } = who;
       const u = getUser(id);
       u.name = who.name;
+      checkBot();
       const reply = extra => send(res, 200, { ...state(u, id), ...extra });
       if (url.pathname === '/api/me') return reply();
       if (url.pathname === '/api/country') {
@@ -199,10 +248,34 @@ const server = http.createServer(async (req, res) => {
         return reply();
       }
       if (url.pathname === '/api/intent') {
-        const ok = u.ads < MAX_ADS && ({ play: true, double: u.last > 0, gift: !u.gifted, shield: !u.shield })[b.kind];
+        const ok = u.ads < MAX_ADS && ({ play: true, double: u.last > 0, gift: !u.gifted, shield: !u.shield, spin: true, boost: !u.boost, hint: u.hints < 10 })[b.kind];
         if (!ok) return send(res, 400, { error: 'This reward is not available now' });
         u.intent = b.kind; dirty = true;
         return reply();
+      }
+      if (url.pathname === '/api/spin') {
+        if (!u.country || u.spins < 1) return send(res, 400, { error: 'No spins left. Watch an ad to get one' });
+        u.spins--; u.spun++;
+        let roll = crypto.randomInt(PRIZES.reduce((a, p) => a + p[2], 0));
+        const prize = PRIZES.findIndex(p => (roll -= p[2]) < 0);
+        give(u, PRIZES[prize][0], PRIZES[prize][1]);
+        return reply({ prize });
+      }
+      if (url.pathname === '/api/claim') {
+        const q = quests(u).find(q => q.id === b.id);
+        if (!q || q.claimed || q.have < q.need || !u.country) return send(res, 400, { error: 'Quest is not ready yet' });
+        u.claimed.push(q.id); give(u, q.kind, q.n);
+        return reply();
+      }
+      // 50/50: ikkita noto'g'ri javobni olib tashlaydi
+      if (url.pathname === '/api/hint') {
+        const g = u.game;
+        if (!['quiz', 'emoji'].includes(g?.kind) || g.at >= g.answers.length || u.hints < 1 || g.hinted === g.at)
+          return send(res, 400, { error: 'No hint available' });
+        u.hints--; g.hinted = g.at; dirty = true;
+        const wrong = [0, 1, 2, 3].filter(i => i !== g.answers[g.at]);
+        wrong.splice(crypto.randomInt(3), 1);
+        return reply({ remove: wrong });
       }
       if (url.pathname === '/api/start') {
         const kind = b.game || 'catch';
@@ -210,8 +283,9 @@ const server = http.createServer(async (req, res) => {
         if (!u.country || state(u, id).left < 1) return send(res, 400, { error: 'No plays left today' });
         const game = games[kind];
         const { secret, data } = game.create();
-        u.used++; u.last = 0;
-        u.game = { kind, start: Date.now(), mult: finalHour() ? 2 : 1, ...secret };
+        u.used++; u.last = 0; u.boost = false;
+        if (!u.kinds.includes(kind)) u.kinds.push(kind);
+        u.game = { kind, start: Date.now(), mult: (finalHour() ? 2 : 1) * (u.boost ? 2 : 1), ...secret };
         if (kind === 'catch') { u.game.shield = !!u.shield; u.shield = false; data.shield = u.game.shield; }
         dirty = true;
         return send(res, 200, { game: kind, ...data });
@@ -219,7 +293,7 @@ const server = http.createServer(async (req, res) => {
       // Savol-javob: to'g'ri javob faqat javob berilgandan keyin ochiladi
       if (url.pathname === '/api/answer') {
         const g = u.game;
-        if (g?.kind !== 'quiz' || g.at >= g.answers.length || Date.now() - g.start > games.quiz.time + 3000)
+        if (!['quiz', 'emoji'].includes(g?.kind) || g.at >= g.answers.length || Date.now() - g.start > games[g.kind].time + 3000)
           return send(res, 400, { error: 'Quiz is over' });
         const correct = g.answers[g.at++];
         if (b.choice === correct) g.right++;
@@ -253,11 +327,11 @@ server.listen(PORT, async () => {
   console.log('Port', PORT);
   if (!APP_URL) return;
   try {
-    botName = (await tg('getMe', {})).result.username;
-    console.log(await tg('setWebhook', { url: APP_URL + '/webhook', secret_token: HOOK_SECRET }));
+    await checkBot();
+    console.log(await tg('setWebhook', { url: APP_URL + '/webhook', secret_token: HOOK_SECRET, allowed_updates: ['message', 'inline_query', 'callback_query'] }));
     await tg('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Play', web_app: { url: APP_URL } } });
-    await tg('setMyDescription', { description: '🎄 New Year Cup: 5 quick games, score for your country and climb the world ranking.' });
-    await tg('setMyShortDescription', { short_description: '5 games. Your country. New Year Cup 🎄' });
+    await tg('setMyDescription', { description: '🎄 New Year Cup: 7 quick games, score for your country and climb the world ranking.' });
+    await tg('setMyShortDescription', { short_description: '7 games. Your country. New Year Cup 🎄' });
     await tg('setMyCommands', { commands: [{ command: 'start', description: 'Play the New Year Cup' }] });
   } catch (e) { console.error('Telegram:', e.message); }
 });

@@ -8,7 +8,7 @@
   try { muted = localStorage.getItem('muted') === '1'; } catch {}
 
   const sounds = {};
-  if (window.Howl) for (const n of ['tap', 'good', 'bad', 'win', 'open']) sounds[n] = new Howl({ src: [`/sfx/${n}.wav`] });
+  if (window.Howl) for (const n of ['tap', 'good', 'bad', 'win', 'open', 'tick', 'reward']) sounds[n] = new Howl({ src: [`/sfx/${n}.wav`] });
 
   const icons = () => window.lucide?.createIcons();
   function muteIcon() {
@@ -42,7 +42,7 @@
   let sheetOpen = false, screen = 'load';
   function backButton() {
     if (!since('6.1')) return;
-    if (sheetOpen || screen === 'result' || screen === 'game') tg.BackButton.show(); else tg.BackButton.hide();
+    if (sheetOpen || screen === 'result' || screen === 'game' || screen === 'wheel') tg.BackButton.show(); else tg.BackButton.hide();
   }
   function sheet(open) {
     if (open === sheetOpen) return;
@@ -122,7 +122,7 @@
   $('help').addEventListener('click', () => sheet(true));
   $('veil').addEventListener('click', () => sheet(false));
   $('close').addEventListener('click', () => sheet(false));
-  if (since('6.1')) tg.BackButton.onClick(() => sheetOpen ? sheet(false) : screen === 'result' ? $('back').click() : screen === 'game' && $('exit').click());
+  if (since('6.1')) tg.BackButton.onClick(() => sheetOpen ? sheet(false) : screen === 'result' ? $('back').click() : screen === 'wheel' ? $('wheelback').click() : screen === 'game' && $('exit').click());
   if (since('8.0') && tg.platform !== 'tdesktop') {
     $('a2hs').hidden = false;
     $('a2hs').addEventListener('click', () => tg.addToHomeScreen());

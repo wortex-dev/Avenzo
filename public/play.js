@@ -4,7 +4,7 @@ try { tg.ready(); tg.expand(); tg.disableVerticalSwipes?.(); } catch {}
 const G = window.gsap, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const names = new Intl.DisplayNames(['en'], { type: 'region' });
 const flag = c => String.fromCodePoint(...[...c].map(x => 127397 + x.charCodeAt()));
-const ref = new URLSearchParams(location.search).get('ref');
+const ref = new URLSearchParams(location.search).get('ref') || tg?.initDataUnsafe?.start_param?.match(/^ref_(\d+)$/)?.[1];
 const wait = ms => new Promise(r => setTimeout(r, ms));
 function img(src, alt) {
   const i = Object.assign(new Image(), { className: 'e', alt, src });
@@ -21,6 +21,8 @@ const GAMES = [
   { id: 'math', icon: 'bolt', name: 'Math Rush', info: 'Think fast', hint: 'Right +2, wrong −1.' },
   { id: 'memory', icon: 'snow', name: 'Ice Memory', info: 'Find the pairs', hint: 'Find all 8 pairs. Faster means more points.' },
   { id: 'lights', icon: 'bell', name: 'Light Code', info: 'Repeat the lights', hint: 'Watch the lights, then repeat them.' },
+  { id: 'emoji', emo: '🧩', name: 'Emoji Riddle', info: 'Read the emoji', hint: 'What do the emoji mean?' },
+  { id: 'spot', emo: '🔎', name: 'Odd One Out', info: 'Spot it fast', hint: 'Tap the one that is different. +3, miss −1.' },
 ];
 let me, tab = 0, page = 'home', played = 0, chosen = '', playing = false, toastTimer;
 
@@ -51,7 +53,7 @@ function view(id) {
 }
 
 GAMES.forEach(g => {
-  const b = el('button', 'tile ' + g.id, el('span', 'art', icon(g.icon)), el('b', '', g.name, el('small', '', g.info)));
+  const b = el('button', 'tile ' + g.id, el('span', 'art', g.emo || icon(g.icon)), el('b', '', g.name, el('small', '', g.info)));
   b.onclick = () => play(g);
   $('tiles').append(b);
 });
@@ -65,12 +67,71 @@ function render(s) {
   $('plays').textContent = s.left ? `${s.left} plays left${s.finalHour ? ' · FINAL HOUR x2' : ''}${s.shield ? ' · shield ready' : ''}` : 'No plays left. Get more in Rewards.';
   for (const t of $('tiles').children) t.classList.toggle('off', !s.left);
   const ads = !!s.blockId && s.adsLeft > 0;
+  $('spinsleft').textContent = s.spins ? `${s.spins} free spin ready` : 'Win plays and points';
+  $('gowheel').classList.toggle('ready', s.spins > 0);
+  $('wheelinfo').textContent = `${s.spins} spins · ${s.hints} hints${s.boost ? ' · x2 ready' : ''}`;
+  $('spin').disabled = !s.spins || spinning;
+  $('wheelad').hidden = !ads;
+  $('spinad').hidden = !ads;
+  $('boost').hidden = !ads || s.boost;
+  $('hintad').hidden = !ads || s.hints >= 10;
+  $('wallet').textContent = `${s.left} plays · ${s.spins} spins · ${s.hints} hints${s.boost ? ' · x2 ready' : ''}`;
+  renderQuests(s);
+  drawWheel(s.prizes);
   $('ad').hidden = !ads;
   $('gift').hidden = !ads || s.gifted;
   $('shield').hidden = !ads || s.shield;
   $('dbl').hidden = !ads || !s.last;
   if (!$('ranking').hidden) renderRanking(s);
 }
+const PRIZE = (k, n) => ({ points: `+${n} pts`, plays: `+${n} play${n > 1 ? 's' : ''}`, hints: `${n} hints`, spins: `+${n} spin`, shield: '🛡 Shield', boost: '🚀 x2' })[k];
+function renderQuests(s) {
+  $('quests').replaceChildren(...s.quests.map(q => {
+    const ready = q.have >= q.need && !q.claimed;
+    const bar = el('i'); bar.style.width = q.have / q.need * 100 + '%';
+    const b = el('button', 'claim', q.claimed ? '✅' : ready ? 'Claim' : PRIZE(q.kind, q.n));
+    b.disabled = !ready;
+    b.onclick = () => api('claim', { id: q.id }).then(s => { render(s); sfx('reward'); toast(`Reward: ${PRIZE(q.kind, q.n)}`); }).catch(fail);
+    return el('div', 'quest' + (ready ? ' ready' : ''), el('div', '', el('b', '', q.text), el('small', '', `${q.have}/${q.need}`), el('span', 'track', bar)), b);
+  }));
+}
+
+/* ---------- Omad g'ildiragi ---------- */
+let spinning = false, turn = 0, drawn8 = false;
+function drawWheel(prizes) {
+  if (drawn8) return;
+  drawn8 = true;
+  const step = 360 / prizes.length;
+  $('disc').append(...prizes.map(([k, n], i) => {
+    const t = el('span', '', PRIZE(k, n)); t.style.transform = `rotate(${i * step + step / 2}deg)`; return t;
+  }));
+}
+$('spin').onclick = async () => {
+  if (spinning) return;
+  spinning = true; $('spin').disabled = true; $('prize').textContent = '';
+  try {
+    const s = await api('spin');
+    const step = 360 / s.prizes.length;
+    turn += 360 * 5 + ((360 - (s.prize * step + step / 2)) - turn % 360 + 360) % 360;
+    $('disc').style.transform = `rotate(${turn}deg)`;
+    let n = 0;
+    const tick = () => { if (n < 22) { sfx('tick'); buzz(); setTimeout(tick, 60 + n * n * .6); n++; } };
+    tick();
+    await wait(calm ? 300 : 4200);
+    spinning = false; render(s);
+    $('prize').textContent = `You won ${PRIZE(...s.prizes[s.prize])}!`;
+    sfx('reward');
+  } catch (e) { fail(e); }
+  finally { spinning = false; $('spin').disabled = !me.spins; }
+};
+$('gowheel').onclick = () => { view('wheel'); render(me); };
+$('wheelback').onclick = () => go('home');
+$('chatplay').onclick = () => {
+  if (!me.inline) { toast('Chat games are being switched on. Invite a friend for now.'); return; }
+  try { tg.switchInlineQuery('', ['users', 'groups', 'channels']); }
+  catch { toast(`Type @${me.bot} in any chat to play.`); }
+};
+
 function renderRanking(s) {
   const rows = tab === 2 ? s.players.map(([n, c, p, mine]) => ({ c, p, mine, label: n }))
     : (tab ? s.total : s.board).map(([c, p]) => ({ c, p, mine: c === s.country, label: names.of(c) }));
@@ -176,7 +237,15 @@ const run = {
       let pick;
       const picked = new Promise(r => pick = r);
       const opts = q.options.map((o, i) => { const b = el('button', 'opt', o); b.onclick = () => pick(i); return b; });
-      $('stage').replaceChildren(el('div', 'qa', el('p', 'count', `Question ${n + 1} of ${d.questions.length}`), el('p', 'q', q.q), ...opts));
+      const half = el('button', 'hintbtn', `🔮 50/50 (${me.hints})`);
+      half.hidden = !me.hints;
+      half.onclick = async () => {
+        half.disabled = true;
+        try { const s = await api('hint'); me = s; s.remove.forEach(k => { opts[k].disabled = true; opts[k].classList.add('gone'); }); half.hidden = true; }
+        catch (e) { fail(e); }
+      };
+      const big = /^\p{Extended_Pictographic}/u.test(q.q) && !q.q.includes(' ');
+      $('stage').replaceChildren(el('div', 'qa', el('p', 'count', `Question ${n + 1} of ${d.questions.length}`), el('p', big ? 'q huge' : 'q', q.q), ...opts, half));
       const i = await Promise.race([picked, c.end]);
       if (i === undefined || quit) break;
       opts.forEach(b => b.disabled = true);
@@ -188,6 +257,33 @@ const run = {
     }
     c.stop();
     return null;
+  },
+  emoji(d) { return this.quiz(d); },
+  async spot(d) {
+    const c = clock(d.duration), taps = [];
+    let at = 0, pts = 0;
+    const show = () => {
+      const r = d.rounds[at];
+      if (!r) return c.stop();
+      const grid = el('div', 'grid spotgrid');
+      grid.style.gridTemplate = `repeat(${Math.sqrt(r.size)},1fr)/repeat(${Math.sqrt(r.size)},1fr)`;
+      grid.style.fontSize = `${52 / Math.sqrt(r.size)}cqmin`;
+      for (let i = 0; i < r.size; i++) {
+        const b = el('button', 'cell', i === r.at ? r.odd : r.base);
+        b.onpointerdown = () => {
+          if (!c.live()) return;
+          taps.push(i);
+          if (i === r.at) { pts = Math.min(60, pts + 3); at++; sfx('good'); buzz(); show(); }
+          else { pts = Math.max(0, pts - 1); sfx('bad'); buzz(true); b.classList.add('miss'); }
+          points(pts);
+        };
+        grid.append(b);
+      }
+      $('stage').replaceChildren(grid);
+    };
+    show();
+    await c.end;
+    return taps;
   },
   async math(d) {
     const c = clock(d.duration), answers = [];
@@ -305,12 +401,12 @@ async function play(g) {
 
 function share() {
   const place = me.board.findIndex(([c]) => c === me.country) + 1;
-  const text = `${flag(me.country)} ${names.of(me.country)} ${place ? 'is #' + place : 'needs you'} in Battleworld 🎄 5 games before midnight. Help us win!`;
+  const text = `${flag(me.country)} ${names.of(me.country)} ${place ? 'is #' + place : 'needs you'} in Battleworld 🎄 7 games before midnight. Help us win!`;
   const url = `https://t.me/share/url?url=${encodeURIComponent(`https://t.me/${me.bot}?start=ref_${me.uid}`)}&text=${encodeURIComponent(text)}`;
   try { tg.openTelegramLink(url); } catch { open(url); }
 }
 async function watch(kind, done) {
-  const btns = ['ad', 'gift', 'shield', 'dbl'].map($);
+  const btns = ['ad', 'gift', 'shield', 'dbl', 'spinad', 'wheelad', 'boost', 'hintad'].map($);
   btns.forEach(b => b.disabled = true);
   try {
     const before = (await api('intent', { kind })).ads;
@@ -319,7 +415,7 @@ async function watch(kind, done) {
     for (let i = 0; i < 6; i++) {
       await wait(1500);
       const s = await api('me');
-      if (s.ads > before) { render(s); toast(done); sfx('win'); return; }
+      if (s.ads > before) { render(s); toast(done); sfx('reward'); return; }
     }
     toast('Reward is delayed. Reopen the game in a minute.');
   } catch { toast('No ad available right now. Try later.'); }
@@ -341,6 +437,9 @@ $('ad').onclick = () => watch('play', 'You got +1 play');
 $('gift').onclick = () => watch('gift', 'Gift opened: extra plays added');
 $('shield').onclick = () => watch('shield', 'Shield ready for Gift Catch');
 $('dbl').onclick = () => watch('double', 'Points doubled for your country');
+$('spinad').onclick = $('wheelad').onclick = () => watch('spin', 'You got +1 spin');
+$('boost').onclick = () => watch('boost', 'x2 booster is ready');
+$('hintad').onclick = () => watch('hint', 'You got 2 hints');
 $('share').onclick = $('rshare').onclick = share;
 $('back').onclick = async () => {
   if (me.intId && played % 2 === 0) await window.Adsgram?.init({ blockId: me.intId }).show().catch(() => {});

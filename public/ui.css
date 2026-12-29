@@ -186,3 +186,57 @@ select,#flags button{color:inherit}
 .skel i{height:96px;border-radius:24px;background:var(--glass);animation:pulse 1s ease-in-out infinite alternate}
 .skel i:first-child{grid-column:1/-1}
 @keyframes pulse{to{opacity:.35}}
+
+/* ===== Yangi ko'rinish: shaftoli tun ===== */
+:root{--night:#17062b;--sky:#6a1b9a;--snow:#fff7fd;--mist:#d9b8ee;--berry:#ff2e7e;--gold:#ffc83d;--ice:#22e6d0;--violet:#8a4dff;--glass:#ffffff14;--line:#ffffff2b}
+:root[data-theme=light]{--night:#fff0f8;--sky:#f0b8ff;--snow:#2a0b45;--mist:#6d4589;--gold:#a35a00;--glass:#ffffffc4;--line:#5a1a8a2e}
+body{font-family:Nunito,system-ui,sans-serif;background:radial-gradient(100% 50% at 50% -8%,var(--sky),#0000 72%),radial-gradient(75% 45% at 108% 55%,#ff2e7e4d,#0000),radial-gradient(75% 45% at -8% 92%,#22e6d040,#0000),var(--night)}
+button{font-family:Nunito,system-ui,sans-serif;font-weight:900}
+h1,h2,h3,.num,.logo p,.brand,.ribbon,.tile b,.promo b,.q,.sum,.pts,.stat b{font-family:'Lilita One',Nunito,system-ui,sans-serif;font-weight:400;letter-spacing:.01em}
+h3{font-size:17px;flex:none;margin-top:4px}
+#splash{background:radial-gradient(circle at 50% 32%,#8b2bc4,#17062b 68%)}
+.mega{background:linear-gradient(180deg,#fff 35%,#ffd76a 62%,#ff2e7e);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 6px 0 #3a0d5c) drop-shadow(0 0 26px #ff2e7e88)}
+.logo p{font-size:21px;background:linear-gradient(90deg,#fff,#ffc83d);-webkit-background-clip:text;background-clip:text}
+:root[data-theme=light] .logo p{background:linear-gradient(90deg,#6a1b9a,#ff2e7e);-webkit-background-clip:text;background-clip:text}
+.btn,.reward,.opt,.promo,.hintbtn,.pill,.claim{border:0;box-shadow:inset 0 2px 0 #ffffff66,inset 0 -5px 0 #00000038,0 0 0 2px #ffffff30,0 10px 22px #0008}
+.btn{border-radius:99px;background:linear-gradient(#9a5cff,#5b23c9);text-shadow:0 2px 3px #0006;color:#fff}
+.btn.main{background:linear-gradient(#ff5fa2,#e4105f);font-size:19px;box-shadow:inset 0 2px 0 #ffffff80,inset 0 -5px 0 #8c0439,0 0 0 3px #ffc83d,0 0 28px #ff2e7e99}
+.btn.gold,#dbl{background:linear-gradient(#ffe27a,#ffab00);color:#3b1c00;text-shadow:none}
+.btn:active,.reward:active,.opt:active,.promo:active{transform:translateY(3px) scale(.98);box-shadow:inset 0 3px 8px #0006,0 0 0 2px #ffffff30}
+.reward{border-radius:24px}
+#spinad{background:linear-gradient(120deg,#ffb300,#ff5a2e)}#boost{background:linear-gradient(120deg,#ff4d8d,#7c22d6)}#hintad{background:linear-gradient(120deg,#7c6bff,#2430a8)}
+.opt{background:linear-gradient(#7b3fd1,#46188a);font-size:16px}.opt.gone{opacity:.15}
+.hintbtn{padding:10px;border-radius:99px;background:linear-gradient(#22e6d0,#07857a);color:#fff;flex:none}
+.pill{padding:8px 16px;border-radius:99px;background:var(--glass)}
+.q.huge{font-size:52px;padding:18px}
+#home{gap:12px}
+#tiles{flex:none;min-height:0;grid-template-rows:none;grid-auto-rows:112px}
+.tile{border:0;box-shadow:inset 0 2px 0 #ffffff70,inset 0 -7px 0 var(--edge),0 0 0 2px #ffffff30,0 12px 22px #0008;margin-bottom:0}
+.tile b{font-size:17px}.tile.catch b{font-size:23px}
+.tile.quiz{background:linear-gradient(150deg,#b25cff,#5417c4)}.tile.memory{background:linear-gradient(150deg,#34e1ff,#1257d6)}
+.tile.emoji{background:linear-gradient(150deg,#ff6fb5,#c30f6e);--edge:#7a0743}.tile.spot{background:linear-gradient(150deg,#a6e62e,#2f8f0b);--edge:#1d5a05}
+.promos{display:grid;grid-template-columns:1fr 1fr;gap:10px;flex:none}
+.promo{display:flex;align-items:center;gap:9px;padding:12px 10px;border-radius:22px;color:#fff;text-align:left}
+.promo>span{font-size:30px}.promo b{font-size:15px;line-height:1.15}.promo small{display:block;font:700 10px Nunito,sans-serif;opacity:.95}
+.promo.wheel{background:linear-gradient(135deg,#ffb300,#ff3d5e)}.promo.chat{background:linear-gradient(135deg,#19d3c5,#2458d6)}
+.promo.ready>span{animation:wiggle 1.6s ease-in-out infinite}
+@keyframes wiggle{0%,60%,100%{transform:none}70%{transform:rotate(-18deg)}80%{transform:rotate(18deg)}90%{transform:rotate(-8deg)}}
+#plays{background:linear-gradient(90deg,#ff2e7e59,#8a4dff59);align-self:center}
+.stat{border-radius:20px;background:linear-gradient(#ffffff20,#ffffff0a)}
+#nav{background:#24083ef2;border-color:#ffffff30}#nav button{color:#d9b8ee}
+#nav button[aria-current=true]{background:linear-gradient(#ff5fa2,#c2127a);box-shadow:inset 0 2px 0 #fff6,0 0 18px #ff2e7e88}
+.tabs button[aria-selected=true]{background:linear-gradient(#ffe27a,#ffab00)}
+#quests{display:flex;flex-direction:column;gap:8px;flex:none}
+.quest{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:18px;border:1px solid var(--line);background:var(--glass)}
+.quest>div{flex:1;min-width:0;display:grid;grid-template-columns:1fr auto;gap:4px;font-size:13px}.quest small{color:var(--mist)}
+.quest .track{grid-column:1/-1;height:7px;border-radius:9px;background:#0004;overflow:hidden}.quest .track i{display:block;height:100%;background:linear-gradient(90deg,#22e6d0,#ffc83d)}
+.quest.ready{border-color:var(--gold)}
+.claim{flex:none;min-width:72px;padding:9px 10px;border-radius:99px;background:linear-gradient(#ffe27a,#ffab00);color:#3b1c00;font-size:12px}
+.claim:disabled{background:var(--glass);color:var(--snow);box-shadow:none;opacity:.8}
+.wheelbox{position:relative;flex:none;width:min(82vw,40vh,330px);aspect-ratio:1;margin:6px auto}
+#disc{position:absolute;inset:0;border-radius:50%;border:8px solid #ffc83d;box-shadow:0 0 0 4px #7a4a00,0 0 40px #ffc83d88,inset 0 0 24px #0007;background:conic-gradient(#ff2e7e 0 45deg,#5b23c9 0 90deg,#0fa894 0 135deg,#e8890c 0 180deg,#2458d6 0 225deg,#c30f6e 0 270deg,#3f9a12 0 315deg,#b8860b 0);transition:transform 4s cubic-bezier(.12,.75,.12,1)}
+#disc span{position:absolute;inset:0;text-align:center;padding-top:9%;color:#fff;font:400 clamp(12px,3.8vw,16px) 'Lilita One',sans-serif;text-shadow:0 2px 3px #0009}
+.pin{position:absolute;left:50%;top:-14px;transform:translateX(-50%);z-index:1;font-size:30px;color:#fff;text-shadow:0 3px 6px #000a}
+.hub{position:absolute;inset:38%;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#fff;font-size:26px;box-shadow:0 4px 12px #0008}
+.spotgrid .cell{font-size:inherit;border-radius:18px;border-top-width:3px;padding:0}.spotgrid{gap:6px}.cell.miss{background:#ff2e7e66}
+@media (max-height:640px){#tiles{grid-auto-rows:92px;min-height:0}.promo small{display:none}}
