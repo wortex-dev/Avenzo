@@ -2,6 +2,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const zlib = require('node:zlib');
 
 const { BOT_TOKEN, APP_URL, REWARD_SECRET, ADSGRAM_BLOCK_ID = '', ADSGRAM_INT_ID = '', PORT = 8080, DATA_DIR = './data' } = process.env;
 if (!BOT_TOKEN || !REWARD_SECRET) throw new Error('BOT_TOKEN va REWARD_SECRET kerak');
@@ -135,17 +136,26 @@ const STATIC = Object.fromEntries([
   ...['tap', 'good', 'bad', 'win', 'open'].map(n => [`sfx/${n}.wav`, 'audio/wav']),
 ].map(([f, type]) => ['/' + f, { type, data: fs.readFileSync(path.join(__dirname, 'public', f)) }]));
 
+// Matnli fayllar siqib yuboriladi: telefonda tezroq ochiladi
+const PAGE = fs.readFileSync(path.join(__dirname, 'public/index.html'));
+function sendFile(req, res, type, data, cache) {
+  const headers = { 'content-type': type, 'cache-control': cache, vary: 'accept-encoding' };
+  if (!type.startsWith('audio') && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) {
+    headers['content-encoding'] = 'gzip';
+    data = zlib.gzipSync(data);
+  }
+  res.writeHead(200, headers);
+  res.end(data);
+}
+
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://x');
     if (req.method === 'GET' && url.pathname === '/')
-      return send(res, 200, fs.readFileSync(path.join(__dirname, 'public/index.html')), 'text/html; charset=utf-8');
+      return sendFile(req, res, 'text/html; charset=utf-8', PAGE, 'no-store');
 
     const file = req.method === 'GET' && Object.hasOwn(STATIC, url.pathname) && STATIC[url.pathname];
-    if (file) {
-      res.writeHead(200, { 'content-type': file.type, 'cache-control': 'public, max-age=300' });
-      return res.end(file.data);
-    }
+    if (file) return sendFile(req, res, file.type, file.data, 'public, max-age=300');
 
     // AdsGram reklama ko'rilganini shu manzilga xabar qiladi
     if (url.pathname === `/adsgram/${REWARD_SECRET}`) {

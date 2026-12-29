@@ -78,7 +78,7 @@
     },
     rows(list) {
       const M = window.Motion;
-      if (M && !calm && list.children.length) M.animate([...list.children], { opacity: [0, 1], x: [-14, 0] }, { delay: M.stagger(.035), duration: .3 });
+      if (M && !calm && list.children.length) M.animate([...list.children].slice(0, 10), { opacity: [0, 1], x: [-14, 0] }, { delay: M.stagger(.035), duration: .3 });
     },
     // O'yin paytida tasodifan yopilib ketmasligi uchun
     playing(on) { if (since('6.2')) on ? tg.enableClosingConfirmation() : tg.disableClosingConfirmation(); },

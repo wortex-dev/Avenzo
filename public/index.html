@@ -6,19 +6,13 @@
 <meta name="theme-color" content="#070b24">
 <title>Avenzo Battleworld: New Year Cup</title>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=Unbounded:wght@600;800;900&display=swap" rel="stylesheet">
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/lenis@1.1.18/dist/lenis.min.js"></script>
-<script src="https://sad.adsgram.ai/js/sad.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
-<style type="text/tailwindcss">
-@import "tailwindcss/theme.css" layer(theme);
-@import "tailwindcss/utilities.css" layer(utilities);
-</style>
-<script src="https://cdn.jsdelivr.net/npm/motion@11/dist/motion.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/howler/2.2.4/howler.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie_light.min.js"></script>
+<script defer src="https://telegram.org/js/telegram-web-app.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script defer src="https://sad.adsgram.ai/js/sad.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/motion@11/dist/motion.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/howler/2.2.4/howler.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie_light.min.js"></script>
 <link rel="stylesheet" href="/ui.css">
 </head>
 <body>
@@ -46,7 +40,7 @@
     <div class="tools"><button id="help" class="iconbtn" aria-label="How to play"><i data-lucide="circle-help">?</i></button><button id="mute" class="iconbtn" aria-label="Sound on or off">🔔</button></div>
   </header>
 
-  <section id="load" class="center"><div class="tree" data-i="tree"></div><p id="loadmsg">Lighting up the tree…</p></section>
+  <section id="load" class="center"><div class="skel" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><p id="loadmsg">Lighting up the tree…</p></section>
 
   <section id="pick" hidden>
     <h2 class="big center">Who do you play for?</h2>
@@ -58,7 +52,12 @@
 
   <section id="home" hidden>
     <div id="clock" aria-label="Time left until New Year"></div>
-    <div class="me"><p id="status"></p><p id="plays"></p></div>
+    <div class="bento">
+      <button id="rankcard" class="stat wide"></button>
+      <div class="stat" id="mycard"></div>
+      <div class="stat" id="streakcard"></div>
+    </div>
+    <p id="plays" class="center"></p>
     <div id="tiles"></div>
   </section>
 
@@ -104,20 +103,20 @@
 </main>
 <div id="veil" hidden></div>
 <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheettitle" hidden>
-  <h2 id="sheettitle" class="text-center">How it works</h2>
-  <ul class="my-3 flex flex-col gap-1">
+  <h2 id="sheettitle" class="center">How it works</h2>
+  <ul class="help">
     <li><i data-lucide="gamepad-2"></i> 5 games. Every game uses 1 play.</li>
     <li><i data-lucide="flag"></i> All your points go to your country.</li>
     <li><i data-lucide="flame"></i> Play 3 days in a row for an extra daily play.</li>
     <li><i data-lucide="clock"></i> Points count double from 23:00 to 00:00 UTC.</li>
   </ul>
-  <div class="flex flex-col gap-3">
+  <div class="stack">
     <button class="btn" id="a2hs" hidden><i data-lucide="smartphone"></i> Add to home screen</button>
     <button class="btn main" id="close">Got it</button>
   </div>
 </div>
-<script src="/icons.js"></script>
-<script src="/fx.js"></script>
-<script src="/play.js"></script>
+<script defer src="/icons.js"></script>
+<script defer src="/fx.js"></script>
+<script defer src="/play.js"></script>
 </body>
 </html>

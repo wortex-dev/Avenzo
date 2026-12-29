@@ -3,8 +3,6 @@
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 body{font-family:Manrope,system-ui,sans-serif;color:var(--snow);user-select:none;-webkit-user-select:none;background:radial-gradient(90% 55% at 50% -5%,var(--sky),#0000 70%),radial-gradient(70% 45% at 110% 100%,#8b6bff45,#0000),radial-gradient(70% 45% at -10% 70%,#18c69a30,#0000),var(--night)}
-body::before{content:"";position:fixed;inset:-30% -30% auto;height:70%;pointer-events:none;opacity:.4;filter:blur(50px);background:conic-gradient(from 90deg,#0000,#18c69a,#0000 25%,#8b6bff,#0000 55%);animation:aurora 16s ease-in-out infinite alternate}
-@keyframes aurora{to{transform:translateX(18%) rotate(8deg)}}
 h1,h2,.num,.logo p,.brand,.ribbon{font-family:Unbounded,Manrope,system-ui,sans-serif;font-variant-numeric:tabular-nums}
 [hidden]{display:none!important}
 button{font:800 15px Manrope,system-ui,sans-serif;color:inherit;cursor:pointer}
@@ -19,8 +17,8 @@ section{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;overflow
 .sub{text-align:center;color:var(--mist);font-size:13px;flex:none}
 .big{font-size:clamp(21px,6.4vw,28px);line-height:1.2}
 .garland{height:24px;flex:none;width:100%;overflow:visible}
-.garland circle{animation:tw 2s ease-in-out infinite}
-.garland circle:nth-of-type(3n+1){fill:var(--berry);filter:drop-shadow(0 0 5px var(--berry))}.garland circle:nth-of-type(3n+2){fill:var(--gold);filter:drop-shadow(0 0 5px var(--gold));animation-delay:.6s}.garland circle:nth-of-type(3n){fill:#5fe0b4;filter:drop-shadow(0 0 5px #5fe0b4);animation-delay:1.2s}
+.garland circle{animation:tw 2s steps(4,end) infinite}
+.garland circle:nth-of-type(3n+1){fill:var(--berry)}.garland circle:nth-of-type(3n+2){fill:var(--gold);animation-delay:.6s}.garland circle:nth-of-type(3n){fill:#5fe0b4;animation-delay:1.2s}
 @keyframes tw{50%{opacity:.35}}
 header{display:flex;justify-content:space-between;align-items:center;gap:8px;flex:none}
 .logo{display:flex;align-items:center;gap:8px}.logo>span{font-size:30px}
@@ -52,8 +50,9 @@ svg.lucide{width:1.15em;height:1.15em;flex:none;vertical-align:-.2em}
 #tiles{flex:1;min-height:330px;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1.1fr 1fr 1fr;gap:10px}
 .tile{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:2px solid #ffffff55;border-radius:24px;color:#fff;box-shadow:inset 0 2px 0 #fff8,inset 0 -12px 22px #0004,0 6px 0 var(--edge),0 14px 26px #0007;margin-bottom:6px;transition:transform .08s,box-shadow .08s}
 .tile:active{transform:translateY(5px);box-shadow:inset 0 2px 0 #fff8,0 1px 0 var(--edge)}
-.tile::after{content:"";position:absolute;top:0;bottom:0;width:40%;left:-60%;background:linear-gradient(100deg,#0000,#ffffff55,#0000);transform:skewX(-18deg);animation:sweep 4.5s infinite;pointer-events:none}
-@keyframes sweep{35%,100%{left:140%}}
+.tile::after{content:"";position:absolute;top:0;bottom:0;width:40%;left:0;background:linear-gradient(100deg,#0000,#ffffff55,#0000);transform:translateX(-160%) skewX(-18deg);will-change:transform;pointer-events:none}
+.tile.catch::after{animation:sweep 4.5s infinite}
+@keyframes sweep{35%,100%{transform:translateX(380%) skewX(-18deg)}}
 .tile b{font:800 14px Unbounded,Manrope,sans-serif;text-shadow:0 2px 6px #0009;line-height:1.3}
 .tile small{display:block;font:700 11px Manrope,sans-serif;opacity:.9}
 .tile .art{font-size:clamp(30px,6.5vh,48px);line-height:1;filter:drop-shadow(0 6px 8px #0007)}
@@ -172,4 +171,18 @@ select,#flags button{color:inherit}
 #sheet li{font-weight:500;white-space:normal;padding:7px 0}#sheet svg.lucide{width:20px;height:20px;color:var(--gold)}
 #a2hs{color:#fff}
 @media (max-height:640px){.sub{display:none}#tiles{min-height:290px}.tile small{display:none}.logo>span{font-size:22px}.garland{height:16px}.step.p1{min-height:126px}.step.p2{min-height:108px}.step.p3{min-height:98px}.medal{font-size:18px}.reward{padding:9px 14px}}
-@media (prefers-reduced-motion:reduce){*{animation:none!important}.bolt,#celebrate,#snow,body::before{display:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}.bolt,#celebrate,#snow{display:none}}
+
+/* Bento, skelet va yordam oynasi */
+.center{text-align:center}
+.bento{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:8px;flex:none}
+.stat{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;min-height:58px;padding:6px;border-radius:18px;border:1px solid var(--line);background:var(--glass);color:var(--snow);font-size:11px}
+.stat b{display:flex;align-items:center;gap:6px;font:800 17px Unbounded,system-ui}
+.stat small{color:var(--mist);font-size:10px;font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stat.wide{border-color:var(--gold)}
+.help{display:flex;flex-direction:column;gap:4px;margin:12px 0}
+.stack{display:flex;flex-direction:column;gap:12px}
+.skel{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}
+.skel i{height:96px;border-radius:24px;background:var(--glass);animation:pulse 1s ease-in-out infinite alternate}
+.skel i:first-child{grid-column:1/-1}
+@keyframes pulse{to{opacity:.35}}

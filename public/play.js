@@ -22,7 +22,7 @@ const GAMES = [
   { id: 'memory', icon: 'snow', name: 'Ice Memory', info: 'Find the pairs', hint: 'Find all 8 pairs. Faster means more points.' },
   { id: 'lights', icon: 'bell', name: 'Light Code', info: 'Repeat the lights', hint: 'Watch the lights, then repeat them.' },
 ];
-let me, lenis, tab = 0, page = 'home', played = 0, chosen = '', playing = false, toastTimer;
+let me, tab = 0, page = 'home', played = 0, chosen = '', playing = false, toastTimer;
 
 function toast(text) {
   $('toast').textContent = text; $('toast').hidden = false;
@@ -58,7 +58,10 @@ GAMES.forEach(g => {
 
 function render(s) {
   me = s;
-  $('status').replaceChildren(fl(s.country), ` ${names.of(s.country)} · today ${s.today} · `, icon('fire'), ` ${s.streak}`);
+  const at = s.board.findIndex(([c]) => c === s.country), pts = s.board[at]?.[1] || 0;
+  $('rankcard').replaceChildren(el('b', '', fl(s.country), pts ? `#${at + 1}` : '—'), el('small', '', names.of(s.country)));
+  $('mycard').replaceChildren(el('b', '', String(s.today)), el('small', '', 'your points'));
+  $('streakcard').replaceChildren(el('b', '', icon('fire'), String(s.streak)), el('small', '', 'day streak'));
   $('plays').textContent = s.left ? `${s.left} plays left${s.finalHour ? ' · FINAL HOUR x2' : ''}${s.shield ? ' · shield ready' : ''}` : 'No plays left. Get more in Rewards.';
   for (const t of $('tiles').children) t.classList.toggle('off', !s.left);
   const ads = !!s.blockId && s.adsLeft > 0;
@@ -66,7 +69,7 @@ function render(s) {
   $('gift').hidden = !ads || s.gifted;
   $('shield').hidden = !ads || s.shield;
   $('dbl').hidden = !ads || !s.last;
-  renderRanking(s);
+  if (!$('ranking').hidden) renderRanking(s);
 }
 function renderRanking(s) {
   const rows = tab === 2 ? s.players.map(([n, c, p, mine]) => ({ c, p, mine, label: n }))
@@ -96,11 +99,6 @@ function renderRanking(s) {
 }
 function go(id, s = me) {
   view(id); render(s); FX.rows($('board'));
-  if (!lenis && window.Lenis) {
-    lenis = new Lenis({ wrapper: $('scroll'), content: $('board'), syncTouch: true });
-    const raf = t => { lenis.raf(t); requestAnimationFrame(raf); }; requestAnimationFrame(raf);
-  }
-  lenis?.resize();
 }
 // Reyting jonli yangilanadi
 setInterval(() => { if (page === 'ranking' && !$('ranking').hidden && !document.hidden) api('me').then(render).catch(() => {}); }, 8000);
@@ -286,6 +284,7 @@ async function play(g) {
   quit = false;
   if (!me.left) { toast('No plays left. Watch an ad or invite a friend.'); return go('rewards'); }
   playing = true;
+  cx.clearRect(0, 0, cv.width, cv.height);
   try {
     const d = await api('start', { game: g.id });
     $('stage').replaceChildren(); $('hint').textContent = g.hint; points(0);
@@ -337,6 +336,7 @@ $('search').oninput = () => {
   const q = $('search').value.trim().toLowerCase();
   for (const b of $('flags').children) b.hidden = !b.textContent.toLowerCase().includes(q);
 };
+$('rankcard').onclick = () => go('ranking');
 $('ad').onclick = () => watch('play', 'You got +1 play');
 $('gift').onclick = () => watch('gift', 'Gift opened: extra plays added');
 $('shield').onclick = () => watch('shield', 'Shield ready for Gift Catch');
@@ -349,7 +349,7 @@ $('back').onclick = async () => {
 for (const b of $('nav').children) b.onclick = () => { go(b.dataset.go); api('me').then(render).catch(() => {}); };
 [0, 1, 2].forEach(n => $('t' + n).onclick = () => {
   tab = n; [0, 1, 2].forEach(k => $('t' + k).setAttribute('aria-selected', k === n));
-  renderRanking(me); FX.rows($('board')); lenis?.scrollTo(0, { immediate: true }); lenis?.resize();
+  renderRanking(me); FX.rows($('board')); $('scroll').scrollTop = 0;
 });
 $('join').onclick = () => api('country', { country: chosen, ref }).then(s => go('home', s)).catch(fail);
 
@@ -368,20 +368,23 @@ const cv = $('snow'), cx = cv.getContext('2d');
 let flakes = [];
 function size() {
   cv.width = innerWidth; cv.height = innerHeight;
-  flakes = Array.from({ length: 170 }, (_, i) => {
+  flakes = Array.from({ length: 60 }, (_, i) => {
     const z = i % 17 === 0 ? 3 : i % 3 === 0 ? 2 : 1;
     return { z, x: Math.random() * cv.width, y: Math.random() * cv.height, r: z === 3 ? 7 + Math.random() * 6 : z * (.7 + Math.random()), v: z * .35 + Math.random() * .4 };
   });
 }
 size(); addEventListener('resize', size);
+let drawn = 0;
 if (!calm) (function fall(t = 0) {
+  requestAnimationFrame(fall);
+  if (t - drawn < 32 || playing || document.hidden) return;
+  drawn = t;
   cx.clearRect(0, 0, cv.width, cv.height);
   for (const f of flakes) {
-    f.y = f.y > cv.height + 12 ? -12 : f.y + f.v; f.x = (f.x + Math.sin(t / 1300 + f.r * 9) * .3 * f.z + cv.width) % cv.width;
+    f.y = f.y > cv.height + 12 ? -12 : f.y + f.v * 2; f.x = (f.x + Math.sin(t / 1300 + f.r * 9) * .3 * f.z + cv.width) % cv.width;
     if (f.z === 3) { cx.fillStyle = '#dff1ff88'; cx.font = `${f.r * 2}px system-ui`; cx.fillText('❅', f.x, f.y); }
     else { cx.fillStyle = f.z === 2 ? '#ffffffcc' : '#ffffff77'; cx.beginPath(); cx.arc(f.x, f.y, f.r, 0, 7); cx.fill(); }
   }
-  requestAnimationFrame(fall);
 })();
 
 const intro = new Promise(done => $('enter').onclick = done);
