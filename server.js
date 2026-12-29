@@ -64,12 +64,14 @@ function ranking(u) {
   const all = Object.values(db.users).filter(x => x.day === db.day && x.today > 0).sort((a, b) => b.today - a.today);
   return { players: all.slice(0, 20).map(x => [x.name, x.country, x.today, x === u]), myRank: all.indexOf(u) + 1, online: all.length };
 }
+const full = scores => COUNTRIES.map(c => [c, scores[c] || 0]).sort((a, b) => b[1] - a[1]);
 const state = (u, id) => ({
+
   uid: id, country: u.country, best: u.best, streak: u.streak,
   left: Math.max(0, FREE_PLAYS + (u.streak >= 3 ? 1 : 0) + u.bonus - u.used),
   ads: u.ads, adsLeft: MAX_ADS - u.ads, gifted: !!u.gifted, last: u.last, shield: !!u.shield, finalHour: finalHour(),
-  board: Object.entries(db.scores).sort((a, b) => b[1] - a[1]),
-  total: Object.entries(db.total || {}).sort((a, b) => b[1] - a[1]),
+  board: full(db.scores),
+  total: full(db.total || {}),
   today: u.today,
   ...ranking(u),
   countries: COUNTRIES, blockId: ADSGRAM_BLOCK_ID, intId: ADSGRAM_INT_ID, bot: botName,
@@ -86,21 +88,30 @@ function reward(u) {
   u.ads++; u.intent = null; dirty = true;
 }
 
-const targets = () => Array.from({ length: Math.floor((GAME_MS - LIFE_MS) / STEP_MS) }, (_, i) =>
-  ({ at: i * STEP_MS, cell: crypto.randomInt(9), bomb: crypto.randomInt(5) === 0 }));
+// Sovg'alar o'yin davomida tezlashadi; oltin sovg'a 3 ball
+function targets() {
+  const list = [];
+  for (let at = 0; at <= GAME_MS - LIFE_MS; at += at < 10000 ? 620 : at < 20000 ? 500 : 390) {
+    const bomb = crypto.randomInt(5) === 0;
+    list.push({ at, cell: crypto.randomInt(9), bomb, gold: !bomb && crypto.randomInt(9) === 0 });
+  }
+  return list;
+}
 
-// Ball faqat serverda hisoblanadi (sovg'a tutish)
+// Ball faqat serverda hisoblanadi (sovg'a tutish). Har 5 ta ketma-ket sovg'a +2
 function score(game, taps) {
   const seen = new Set();
-  let n = 0;
+  let n = 0, combo = 0;
   for (const t of Array.isArray(taps) ? taps.slice(0, 100) : []) {
     const g = game.targets[t?.i];
     if (!g || seen.has(t.i) || !(t.ms >= g.at + 80 && t.ms <= g.at + LIFE_MS + 150)) continue;
     if (t.ms > Date.now() - game.start) continue;
     seen.add(t.i);
-    n += g.bomb ? (game.shield ? 0 : -3) : 1;
+    if (g.bomb) { if (!game.shield) { n = Math.max(0, n - 3); combo = 0; } continue; }
+    n += g.gold ? 3 : 1;
+    if (++combo % 5 === 0) n += 2;
   }
-  return Math.max(0, n);
+  return n;
 }
 
 const games = require('./games')({ targets, catchScore: score, GAME_MS, LIFE_MS });
@@ -120,7 +131,7 @@ const tg = (method, data) => fetch(`https://api.telegram.org/bot${BOT_TOKEN}/${m
 
 // Faqat ro'yxatdagi statik fayllar beriladi
 const STATIC = Object.fromEntries([
-  ['ui.css', 'text/css'], ['fx.js', 'text/javascript'], ['play.js', 'text/javascript'], ['burst.json', 'application/json'],
+  ['ui.css', 'text/css'], ['fx.js', 'text/javascript'], ['play.js', 'text/javascript'], ['icons.js', 'text/javascript'], ['burst.json', 'application/json'],
   ...['tap', 'good', 'bad', 'win', 'open'].map(n => [`sfx/${n}.wav`, 'audio/wav']),
 ].map(([f, type]) => ['/' + f, { type, data: fs.readFileSync(path.join(__dirname, 'public', f)) }]));
 
@@ -204,6 +215,10 @@ const server = http.createServer(async (req, res) => {
         if (b.choice === correct) g.right++;
         dirty = true;
         return send(res, 200, { correct });
+      }
+      if (url.pathname === '/api/quit') {
+        u.game = null; dirty = true;
+        return reply();
       }
       if (url.pathname === '/api/finish') {
         const g = u.game;

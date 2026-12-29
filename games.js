@@ -29,6 +29,24 @@ const QUIZ = [
   ['You pass the runner in 2nd place. What place are you in now?', '2nd', '1st', '3rd', 'Last'],
   ['5 machines make 5 toys in 5 minutes. 100 machines make 100 toys in?', '5 minutes', '100 minutes', '20 minutes', '1 minute'],
   ['Which number is the odd one out: 3, 5, 7, 9?', '9', '3', '5', '7'],
+  ['Which is the smallest country in the world?', 'Vatican City', 'Monaco', 'San Marino', 'Malta'],
+  ['Which country has a maple leaf on its flag?', 'Canada', 'Austria', 'Lebanon', 'Peru'],
+  ['What is the capital of Japan?', 'Tokyo', 'Kyoto', 'Osaka', 'Nagoya'],
+  ['What is the capital of Turkey?', 'Ankara', 'Istanbul', 'Izmir', 'Antalya'],
+  ['What is the capital of Brazil?', 'Brasília', 'Rio de Janeiro', 'São Paulo', 'Salvador'],
+  ['Which is the largest country by area?', 'Russia', 'Canada', 'China', 'USA'],
+  ['How many continents are in the usual seven-continent model?', '7', '5', '6', '8'],
+  ['Which gas do plants take in from the air?', 'Carbon dioxide', 'Oxygen', 'Nitrogen', 'Helium'],
+  ['Which is the largest planet?', 'Jupiter', 'Saturn', 'Neptune', 'Earth'],
+  ['How many minutes are in a full day?', '1440', '1240', '1640', '2400'],
+  ['What is half of 2 plus 2?', '3', '2', '4', '1'],
+  ['A clock shows 3:15. The angle between the hands is?', '7.5°', '0°', '15°', '90°'],
+  ['What comes next: 3, 6, 11, 18, …?', '27', '25', '29', '24'],
+  ['Tom’s father has 3 sons: Huey, Dewey and …?', 'Tom', 'Louie', 'John', 'Sam'],
+  ['Which weighs more: 1 kg of iron or 1 kg of snow?', 'They weigh the same', 'Iron', 'Snow', 'It depends on colour'],
+  ['How many times can you subtract 5 from 25?', 'Once', '5 times', '4 times', 'Never'],
+  ['Which month follows December?', 'January', 'November', 'February', 'March'],
+  ['On which continent is Egypt mostly located?', 'Africa', 'Asia', 'Europe', 'South America'],
 ];
 
 module.exports = ({ targets, catchScore, GAME_MS, LIFE_MS }) => ({
@@ -69,8 +87,12 @@ module.exports = ({ targets, catchScore, GAME_MS, LIFE_MS }) => ({
     },
     score(g, d) {
       if (!Array.isArray(d)) return 0;
-      const n = d.slice(0, g.answers.length).reduce((s, c, i) => s + (c === g.answers[i] ? 2 : -1), 0);
-      return Math.max(0, Math.min(40, n));
+      let n = 0, streak = 0;
+      d.slice(0, g.answers.length).forEach((c, i) => {
+        if (c !== g.answers[i]) { n = Math.max(0, n - 1); streak = 0; return; }
+        n += ++streak % 5 === 0 ? 4 : 2;
+      });
+      return Math.min(60, n);
     },
   },
   memory: {

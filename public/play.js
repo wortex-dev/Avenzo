@@ -11,17 +11,16 @@ function img(src, alt) {
   i.onerror = () => i.replaceWith(alt);
   return i;
 }
-const em = c => img(`https://cdn.jsdelivr.net/gh/shuding/fluentui-emoji-unicode/assets/${c}_3d.png`, c);
 const fl = c => img(`https://hatscripts.github.io/circle-flags/flags/${c.toLowerCase()}.svg`, flag(c));
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
-document.querySelectorAll('[data-e]').forEach(e => e.append(em(e.dataset.e)));
+document.querySelectorAll('[data-i]').forEach(e => e.append(icon(e.dataset.i)));
 
 const GAMES = [
-  { id: 'catch', icon: '🎁', name: 'Gift Catch', info: 'Catch gifts, dodge bombs', hint: 'Catch the gifts. Stay away from bombs.' },
-  { id: 'quiz', icon: '🧠', name: 'Brain Quiz', info: 'Logic and world', hint: '8 questions. 5 points each.' },
-  { id: 'math', icon: '⚡', name: 'Math Rush', info: 'Think fast', hint: 'Right +2, wrong −1.' },
-  { id: 'memory', icon: '❄', name: 'Ice Memory', info: 'Find the pairs', hint: 'Find all 8 pairs. Faster means more points.' },
-  { id: 'lights', icon: '🔔', name: 'Light Code', info: 'Repeat the lights', hint: 'Watch the lights, then repeat them.' },
+  { id: 'catch', icon: 'gift', name: 'Gift Catch', info: 'Catch gifts, dodge bombs', hint: 'Catch the gifts. Stay away from bombs.' },
+  { id: 'quiz', icon: 'brain', name: 'Brain Quiz', info: 'Logic and world', hint: '8 questions. 5 points each.' },
+  { id: 'math', icon: 'bolt', name: 'Math Rush', info: 'Think fast', hint: 'Right +2, wrong −1.' },
+  { id: 'memory', icon: 'snow', name: 'Ice Memory', info: 'Find the pairs', hint: 'Find all 8 pairs. Faster means more points.' },
+  { id: 'lights', icon: 'bell', name: 'Light Code', info: 'Repeat the lights', hint: 'Watch the lights, then repeat them.' },
 ];
 let me, lenis, tab = 0, page = 'home', played = 0, chosen = '', playing = false, toastTimer;
 
@@ -52,14 +51,14 @@ function view(id) {
 }
 
 GAMES.forEach(g => {
-  const b = el('button', 'tile ' + g.id, el('span', 'art', em(g.icon)), el('b', '', g.name, el('small', '', g.info)));
+  const b = el('button', 'tile ' + g.id, el('span', 'art', icon(g.icon)), el('b', '', g.name, el('small', '', g.info)));
   b.onclick = () => play(g);
   $('tiles').append(b);
 });
 
 function render(s) {
   me = s;
-  $('status').replaceChildren(fl(s.country), ` ${names.of(s.country)} · today ${s.today} · `, em('🔥'), ` ${s.streak}`);
+  $('status').replaceChildren(fl(s.country), ` ${names.of(s.country)} · today ${s.today} · `, icon('fire'), ` ${s.streak}`);
   $('plays').textContent = s.left ? `${s.left} plays left${s.finalHour ? ' · FINAL HOUR x2' : ''}${s.shield ? ' · shield ready' : ''}` : 'No plays left. Get more in Rewards.';
   for (const t of $('tiles').children) t.classList.toggle('off', !s.left);
   const ads = !!s.blockId && s.adsLeft > 0;
@@ -75,21 +74,25 @@ function renderRanking(s) {
   const top = rows[0]?.p || 1;
   // Shohsupa: 2 - 1 - 3
   $('podium').replaceChildren(...[1, 0, 2].map(i => {
-    const r = rows[i];
+    const r = rows[i]?.p ? rows[i] : null;
     return el('div', `step p${i + 1}${r?.mine ? ' mine' : ''}`,
-      el('span', 'medal', em(['🥇', '🥈', '🥉'][i])), el('span', 'pf', r ? fl(r.c) : '❔'),
+      el('span', 'medal', icon('m' + (i + 1))), el('span', 'pf', r ? fl(r.c) : icon('star')),
       el('span', 'pn', r ? r.label : 'Free spot'), el('b', 'num', String(r?.p ?? 0)));
   }));
   const at = rows.findIndex(r => r.mine);
-  $('chase').textContent = at === 0 ? '👑 You are leading. Defend the crown!'
-    : at > 0 ? `${rows[at - 1].p - rows[at].p + 1} points to pass ${rows[at - 1].label}`
+  const mine = rows[at];
+  $('chase').textContent = mine && mine.p && at === 0 ? 'You are leading. Defend the crown!'
+    : mine && mine.p ? `${rows[at - 1].p - mine.p + 1} points to pass ${rows[at - 1].label}`
     : tab === 2 ? (s.myRank ? `You are #${s.myRank} of ${s.online} players` : 'Play once to enter the race')
-    : 'Score points to put your flag on the board';
-  $('board').replaceChildren(...rows.slice(3).map((r, i) => {
-    const bar = el('i'); bar.style.width = (r.p / top * 100) + '%';
-    return el('li', r.mine ? 'mine' : '', bar, el('span', '', String(i + 4)), el('span', '', fl(r.c), ' ' + r.label), el('b', '', String(r.p)));
+    : `Score the first points for ${names.of(s.country)}!`;
+  $('podium').hidden = !top || !rows[0]?.p;
+  const from = $('podium').hidden ? 0 : 3;
+  $('board').replaceChildren(...rows.slice(from).map((r, i) => {
+    const bar = el('i'); bar.style.width = Math.min(100, r.p / top * 100) + '%';
+    const value = el('b', '', String(r.p));
+    return el('li', r.mine ? 'mine' : '', bar, el('span', '', String(i + from + 1)), el('span', '', fl(r.c), ' ' + r.label), value);
   }));
-  if (rows.length <= 3) $('board').append(el('li', 'empty', 'Places 4 and below are still open.'));
+  if (!rows.length) $('board').append(el('li', 'empty', 'No players yet today. Take the first place.'));
 }
 function go(id, s = me) {
   view(id); render(s); FX.rows($('board'));
@@ -103,6 +106,7 @@ function go(id, s = me) {
 setInterval(() => { if (page === 'ranking' && !$('ranking').hidden && !document.hidden) api('me').then(render).catch(() => {}); }, 8000);
 
 /* ---------- O'yinlar ---------- */
+let current = null, quit = false;
 function clock(duration) {
   const t0 = performance.now();
   let done, resolve;
@@ -117,7 +121,7 @@ function clock(duration) {
     if (!left) return stop();
     requestAnimationFrame(frame);
   })();
-  return { ms, end, stop, live: () => !done };
+  return (current = { ms, end, stop, live: () => !done });
 }
 const points = n => $('score').textContent = `${n} pts`;
 
@@ -125,16 +129,27 @@ const run = {
   async catch(d) {
     const grid = el('div', 'grid g3'), taps = [], hit = new Set(), shown = Array(9).fill(-1);
     const c = clock(d.duration);
-    let pts = 0;
+    let pts = 0, combo = 0;
     const cells = Array.from({ length: 9 }, (_, n) => {
       const b = el('button', 'cell'); b.setAttribute('aria-label', 'Spot ' + (n + 1));
       b.onpointerdown = () => {
         const ms = c.ms();
         const i = d.targets.findIndex((t, i) => t.cell === n && !hit.has(i) && ms >= t.at + 80 && ms <= t.at + d.life);
         if (i < 0 || !c.live()) return;
-        const bomb = d.targets[i].bomb, cost = d.shield ? 0 : -3;
-        hit.add(i); taps.push({ i, ms }); pts = Math.max(0, pts + (bomb ? cost : 1)); points(pts);
-        const tag = el('span', 'pts', bomb ? (cost ? '−3' : 'Blocked') : '+1');
+        const { bomb, gold } = d.targets[i];
+        hit.add(i); taps.push({ i, ms });
+        let text;
+        if (bomb) {
+          text = d.shield ? 'Blocked' : '−3';
+          if (!d.shield) { pts = Math.max(0, pts - 3); combo = 0; }
+        } else {
+          let add = gold ? 3 : 1;
+          if (++combo % 5 === 0) add += 2;
+          pts += add; text = `+${add}`;
+        }
+        points(pts);
+        $('hint').textContent = combo > 1 ? `Combo x${combo}! Every 5th gives +2` : 'Catch the gifts. Stay away from bombs.';
+        const tag = el('span', 'pts', text);
         tag.style.color = bomb ? '#ff7b84' : '#ffcd6b';
         b.replaceChildren(tag); sfx(bomb ? 'bad' : 'good'); buzz(bomb);
         if (bomb && G && !calm) G.fromTo(grid, { x: -10 }, { x: 0, duration: .4, ease: 'elastic.out(1,.2)' });
@@ -147,7 +162,7 @@ const run = {
       const ms = c.ms();
       d.targets.forEach((t, i) => {
         const on = ms >= t.at && ms < t.at + d.life, cell = cells[t.cell];
-        if (on && !hit.has(i) && shown[t.cell] < i) { shown[t.cell] = i; cell.replaceChildren(el('span', 'orb', em(t.bomb ? '💣' : '🎁'))); }
+        if (on && !hit.has(i) && shown[t.cell] < i) { shown[t.cell] = i; cell.replaceChildren(el('span', 'orb', icon(t.bomb ? 'bomb' : t.gold ? 'gold' : 'gift'))); }
         else if (!on && shown[t.cell] === i) cell.replaceChildren();
       });
       requestAnimationFrame(frame);
@@ -165,7 +180,7 @@ const run = {
       const opts = q.options.map((o, i) => { const b = el('button', 'opt', o); b.onclick = () => pick(i); return b; });
       $('stage').replaceChildren(el('div', 'qa', el('p', 'count', `Question ${n + 1} of ${d.questions.length}`), el('p', 'q', q.q), ...opts));
       const i = await Promise.race([picked, c.end]);
-      if (i === undefined) break;
+      if (i === undefined || quit) break;
       opts.forEach(b => b.disabled = true);
       const { correct } = await api('answer', { choice: i });
       opts[correct].classList.add('yes');
@@ -178,7 +193,7 @@ const run = {
   },
   async math(d) {
     const c = clock(d.duration), answers = [];
-    let pts = 0;
+    let pts = 0, streak = 0;
     const show = () => {
       const q = d.questions[answers.length];
       if (!q) return c.stop();
@@ -188,7 +203,10 @@ const run = {
           if (!c.live()) return;
           const x = q.q.split(' '), a = +x[0], z = +x[2];
           const ok = o === (x[1] === '+' ? a + z : x[1] === '−' ? a - z : a * z);
-          answers.push(i); pts = Math.max(0, Math.min(40, pts + (ok ? 2 : -1))); points(pts);
+          answers.push(i);
+          if (ok) pts = Math.min(60, pts + (++streak % 5 === 0 ? 4 : 2));
+          else { streak = 0; pts = Math.max(0, pts - 1); }
+          points(pts); $('hint').textContent = streak > 1 ? `Streak x${streak}! Every 5th gives +4` : 'Right +2, wrong −1.';
           sfx(ok ? 'good' : 'bad'); buzz(!ok); show();
         };
         return b;
@@ -199,11 +217,12 @@ const run = {
     return answers;
   },
   async memory(d) {
-    const c = clock(d.duration), found = [], icons = ['🎄', '🎅', '⛄', '🎁', '🦌', '🔔', '⭐', '🍪'];
+    const c = clock(d.duration), found = [], icons = ['tree', 'santa', 'snowman', 'gift', 'deer', 'bell', 'star', 'cookie'];
     const grid = el('div', 'grid g4');
-    let open = [], lock = false;
+    let open = [], lock = true;
     d.deck.forEach((v, i) => {
-      const b = el('button', 'flip', el('span', 'back', '❄'), el('span', 'face', em(icons[v])));
+      const b = el('button', 'flip', el('span', 'back', icon('snow')), el('span', 'face', icon(icons[v])));
+      b.dataset.v = v;
       b.setAttribute('aria-label', 'Card ' + (i + 1));
       b.onclick = async () => {
         if (lock || !c.live() || b.classList.contains('up')) return;
@@ -221,6 +240,13 @@ const run = {
       grid.append(b);
     });
     $('stage').append(grid);
+    // Boshida kartalar 2 soniya ochiq turadi
+    for (const b of grid.children) b.classList.add('up');
+    $('hint').textContent = 'Remember the cards!';
+    await wait(2000);
+    for (const b of grid.children) b.classList.remove('up');
+    $('hint').textContent = 'Find all 8 pairs. Faster means more points.';
+    lock = false;
     await c.end;
     return found;
   },
@@ -236,6 +262,7 @@ const run = {
     $('stage').append(grid);
     for (let len = 3; len <= 12 && c.live(); len++) {
       $('hint').textContent = 'Watch…';
+      if (quit) break;
       await wait(600);
       for (const v of d.seq.slice(0, len)) { if (!c.live()) break; flash(v); await wait(470); }
       $('hint').textContent = `Your turn: ${len} lights`;
@@ -256,6 +283,7 @@ const run = {
 
 async function play(g) {
   if (playing) return;
+  quit = false;
   if (!me.left) { toast('No plays left. Watch an ad or invite a friend.'); return go('rewards'); }
   playing = true;
   try {
@@ -264,6 +292,7 @@ async function play(g) {
     view('game'); FX.playing(true);
     const data = await run[g.id](d);
     // Server juda tez tugagan o'yinni qabul qilmaydi
+    if (quit) { go('home', await api('quit')); return; }
     await wait(g.id === 'catch' ? 0 : 1500);
     const s = await api('finish', { data });
     played++; render(s); view('result');
@@ -297,6 +326,17 @@ async function watch(kind, done) {
   } catch { toast('No ad available right now. Try later.'); }
   finally { btns.forEach(b => b.disabled = false); }
 }
+function leave() {
+  if (!playing) return;
+  const yes = () => { quit = true; current?.stop(); };
+  const text = 'Exit the game? This play will be lost.';
+  try { tg.showConfirm(text, ok => ok && yes()); } catch { if (confirm(text)) yes(); }
+}
+$('exit').onclick = leave;
+$('search').oninput = () => {
+  const q = $('search').value.trim().toLowerCase();
+  for (const b of $('flags').children) b.hidden = !b.textContent.toLowerCase().includes(q);
+};
 $('ad').onclick = () => watch('play', 'You got +1 play');
 $('gift').onclick = () => watch('gift', 'Gift opened: extra plays added');
 $('shield').onclick = () => watch('shield', 'Shield ready for Gift Catch');
@@ -344,7 +384,7 @@ if (!calm) (function fall(t = 0) {
   requestAnimationFrame(fall);
 })();
 
-const intro = wait(calm ? 0 : 1900);
+const intro = new Promise(done => $('enter').onclick = done);
 api('me').then(async s => {
   me = s; await intro; $('splash').classList.add('gone');
   if (s.country) return go('home', s);
