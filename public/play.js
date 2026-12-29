@@ -1,0 +1,361 @@
+const $ = id => document.getElementById(id);
+const tg = window.Telegram?.WebApp;
+try { tg.ready(); tg.expand(); tg.disableVerticalSwipes?.(); } catch {}
+const G = window.gsap, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const names = new Intl.DisplayNames(['en'], { type: 'region' });
+const flag = c => String.fromCodePoint(...[...c].map(x => 127397 + x.charCodeAt()));
+const ref = new URLSearchParams(location.search).get('ref');
+const wait = ms => new Promise(r => setTimeout(r, ms));
+function img(src, alt) {
+  const i = Object.assign(new Image(), { className: 'e', alt, src });
+  i.onerror = () => i.replaceWith(alt);
+  return i;
+}
+const em = c => img(`https://cdn.jsdelivr.net/gh/shuding/fluentui-emoji-unicode/assets/${c}_3d.png`, c);
+const fl = c => img(`https://hatscripts.github.io/circle-flags/flags/${c.toLowerCase()}.svg`, flag(c));
+const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
+document.querySelectorAll('[data-e]').forEach(e => e.append(em(e.dataset.e)));
+
+const GAMES = [
+  { id: 'catch', icon: '🎁', name: 'Gift Catch', info: 'Catch gifts, dodge bombs', hint: 'Catch the gifts. Stay away from bombs.' },
+  { id: 'quiz', icon: '🧠', name: 'Brain Quiz', info: 'Logic and world', hint: '8 questions. 5 points each.' },
+  { id: 'math', icon: '⚡', name: 'Math Rush', info: 'Think fast', hint: 'Right +2, wrong −1.' },
+  { id: 'memory', icon: '❄', name: 'Ice Memory', info: 'Find the pairs', hint: 'Find all 8 pairs. Faster means more points.' },
+  { id: 'lights', icon: '🔔', name: 'Light Code', info: 'Repeat the lights', hint: 'Watch the lights, then repeat them.' },
+];
+let me, lenis, tab = 0, page = 'home', played = 0, chosen = '', playing = false, toastTimer;
+
+function toast(text) {
+  $('toast').textContent = text; $('toast').hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, 2600);
+}
+const fail = e => toast(e.message || 'Something went wrong. Try again.');
+async function api(p, data) {
+  const r = await fetch('/api/' + p, { method: 'POST', body: JSON.stringify({ initData: tg?.initData, ...data }) });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error);
+  return j;
+}
+const buzz = hard => { try { tg.HapticFeedback.impactOccurred(hard ? 'heavy' : 'light'); } catch {} };
+const sfx = n => FX.sfx(n);
+
+function view(id) {
+  for (const s of document.querySelectorAll('section')) s.hidden = s.id !== id;
+  const tabbed = ['home', 'ranking', 'rewards'].includes(id);
+  $('nav').hidden = !tabbed;
+  if (tabbed) {
+    page = id;
+    for (const b of $('nav').children) b.setAttribute('aria-current', b.dataset.go === id);
+  }
+  if (G && !calm) G.from($(id).children, { y: 22, opacity: 0, scale: .96, duration: .45, stagger: .05, ease: 'back.out(1.4)', clearProps: 'all' });
+  FX.screen(id);
+}
+
+GAMES.forEach(g => {
+  const b = el('button', 'tile ' + g.id, el('span', 'art', em(g.icon)), el('b', '', g.name, el('small', '', g.info)));
+  b.onclick = () => play(g);
+  $('tiles').append(b);
+});
+
+function render(s) {
+  me = s;
+  $('status').replaceChildren(fl(s.country), ` ${names.of(s.country)} · today ${s.today} · `, em('🔥'), ` ${s.streak}`);
+  $('plays').textContent = s.left ? `${s.left} plays left${s.finalHour ? ' · FINAL HOUR x2' : ''}${s.shield ? ' · shield ready' : ''}` : 'No plays left. Get more in Rewards.';
+  for (const t of $('tiles').children) t.classList.toggle('off', !s.left);
+  const ads = !!s.blockId && s.adsLeft > 0;
+  $('ad').hidden = !ads;
+  $('gift').hidden = !ads || s.gifted;
+  $('shield').hidden = !ads || s.shield;
+  $('dbl').hidden = !ads || !s.last;
+  renderRanking(s);
+}
+function renderRanking(s) {
+  const rows = tab === 2 ? s.players.map(([n, c, p, mine]) => ({ c, p, mine, label: n }))
+    : (tab ? s.total : s.board).map(([c, p]) => ({ c, p, mine: c === s.country, label: names.of(c) }));
+  const top = rows[0]?.p || 1;
+  // Shohsupa: 2 - 1 - 3
+  $('podium').replaceChildren(...[1, 0, 2].map(i => {
+    const r = rows[i];
+    return el('div', `step p${i + 1}${r?.mine ? ' mine' : ''}`,
+      el('span', 'medal', em(['🥇', '🥈', '🥉'][i])), el('span', 'pf', r ? fl(r.c) : '❔'),
+      el('span', 'pn', r ? r.label : 'Free spot'), el('b', 'num', String(r?.p ?? 0)));
+  }));
+  const at = rows.findIndex(r => r.mine);
+  $('chase').textContent = at === 0 ? '👑 You are leading. Defend the crown!'
+    : at > 0 ? `${rows[at - 1].p - rows[at].p + 1} points to pass ${rows[at - 1].label}`
+    : tab === 2 ? (s.myRank ? `You are #${s.myRank} of ${s.online} players` : 'Play once to enter the race')
+    : 'Score points to put your flag on the board';
+  $('board').replaceChildren(...rows.slice(3).map((r, i) => {
+    const bar = el('i'); bar.style.width = (r.p / top * 100) + '%';
+    return el('li', r.mine ? 'mine' : '', bar, el('span', '', String(i + 4)), el('span', '', fl(r.c), ' ' + r.label), el('b', '', String(r.p)));
+  }));
+  if (rows.length <= 3) $('board').append(el('li', 'empty', 'Places 4 and below are still open.'));
+}
+function go(id, s = me) {
+  view(id); render(s); FX.rows($('board'));
+  if (!lenis && window.Lenis) {
+    lenis = new Lenis({ wrapper: $('scroll'), content: $('board'), syncTouch: true });
+    const raf = t => { lenis.raf(t); requestAnimationFrame(raf); }; requestAnimationFrame(raf);
+  }
+  lenis?.resize();
+}
+// Reyting jonli yangilanadi
+setInterval(() => { if (page === 'ranking' && !$('ranking').hidden && !document.hidden) api('me').then(render).catch(() => {}); }, 8000);
+
+/* ---------- O'yinlar ---------- */
+function clock(duration) {
+  const t0 = performance.now();
+  let done, resolve;
+  const end = new Promise(r => resolve = r);
+  const stop = () => { if (!done) { done = true; resolve(); } };
+  const ms = () => Math.round(performance.now() - t0);
+  (function frame() {
+    if (done) return;
+    const left = Math.max(0, duration - ms());
+    $('time').textContent = `${Math.ceil(left / 1000)}s`;
+    $('bar').firstChild.style.transform = `scaleX(${left / duration})`;
+    if (!left) return stop();
+    requestAnimationFrame(frame);
+  })();
+  return { ms, end, stop, live: () => !done };
+}
+const points = n => $('score').textContent = `${n} pts`;
+
+const run = {
+  async catch(d) {
+    const grid = el('div', 'grid g3'), taps = [], hit = new Set(), shown = Array(9).fill(-1);
+    const c = clock(d.duration);
+    let pts = 0;
+    const cells = Array.from({ length: 9 }, (_, n) => {
+      const b = el('button', 'cell'); b.setAttribute('aria-label', 'Spot ' + (n + 1));
+      b.onpointerdown = () => {
+        const ms = c.ms();
+        const i = d.targets.findIndex((t, i) => t.cell === n && !hit.has(i) && ms >= t.at + 80 && ms <= t.at + d.life);
+        if (i < 0 || !c.live()) return;
+        const bomb = d.targets[i].bomb, cost = d.shield ? 0 : -3;
+        hit.add(i); taps.push({ i, ms }); pts = Math.max(0, pts + (bomb ? cost : 1)); points(pts);
+        const tag = el('span', 'pts', bomb ? (cost ? '−3' : 'Blocked') : '+1');
+        tag.style.color = bomb ? '#ff7b84' : '#ffcd6b';
+        b.replaceChildren(tag); sfx(bomb ? 'bad' : 'good'); buzz(bomb);
+        if (bomb && G && !calm) G.fromTo(grid, { x: -10 }, { x: 0, duration: .4, ease: 'elastic.out(1,.2)' });
+      };
+      grid.append(b); return b;
+    });
+    $('stage').append(grid);
+    (function frame() {
+      if (!c.live()) return;
+      const ms = c.ms();
+      d.targets.forEach((t, i) => {
+        const on = ms >= t.at && ms < t.at + d.life, cell = cells[t.cell];
+        if (on && !hit.has(i) && shown[t.cell] < i) { shown[t.cell] = i; cell.replaceChildren(el('span', 'orb', em(t.bomb ? '💣' : '🎁'))); }
+        else if (!on && shown[t.cell] === i) cell.replaceChildren();
+      });
+      requestAnimationFrame(frame);
+    })();
+    await c.end;
+    return taps;
+  },
+  async quiz(d) {
+    const c = clock(d.duration);
+    let right = 0;
+    for (const [n, q] of d.questions.entries()) {
+      if (!c.live()) break;
+      let pick;
+      const picked = new Promise(r => pick = r);
+      const opts = q.options.map((o, i) => { const b = el('button', 'opt', o); b.onclick = () => pick(i); return b; });
+      $('stage').replaceChildren(el('div', 'qa', el('p', 'count', `Question ${n + 1} of ${d.questions.length}`), el('p', 'q', q.q), ...opts));
+      const i = await Promise.race([picked, c.end]);
+      if (i === undefined) break;
+      opts.forEach(b => b.disabled = true);
+      const { correct } = await api('answer', { choice: i });
+      opts[correct].classList.add('yes');
+      if (i === correct) { right++; sfx('good'); } else { opts[i].classList.add('no'); sfx('bad'); buzz(true); }
+      points(right * 5);
+      await wait(800);
+    }
+    c.stop();
+    return null;
+  },
+  async math(d) {
+    const c = clock(d.duration), answers = [];
+    let pts = 0;
+    const show = () => {
+      const q = d.questions[answers.length];
+      if (!q) return c.stop();
+      $('stage').replaceChildren(el('div', 'qa', el('p', 'sum num', q.q), el('div', 'four', ...q.options.map((o, i) => {
+        const b = el('button', 'opt', String(o));
+        b.onpointerdown = () => {
+          if (!c.live()) return;
+          const x = q.q.split(' '), a = +x[0], z = +x[2];
+          const ok = o === (x[1] === '+' ? a + z : x[1] === '−' ? a - z : a * z);
+          answers.push(i); pts = Math.max(0, Math.min(40, pts + (ok ? 2 : -1))); points(pts);
+          sfx(ok ? 'good' : 'bad'); buzz(!ok); show();
+        };
+        return b;
+      }))));
+    };
+    show();
+    await c.end;
+    return answers;
+  },
+  async memory(d) {
+    const c = clock(d.duration), found = [], icons = ['🎄', '🎅', '⛄', '🎁', '🦌', '🔔', '⭐', '🍪'];
+    const grid = el('div', 'grid g4');
+    let open = [], lock = false;
+    d.deck.forEach((v, i) => {
+      const b = el('button', 'flip', el('span', 'back', '❄'), el('span', 'face', em(icons[v])));
+      b.setAttribute('aria-label', 'Card ' + (i + 1));
+      b.onclick = async () => {
+        if (lock || !c.live() || b.classList.contains('up')) return;
+        b.classList.add('up'); open.push({ i, v, b });
+        if (open.length < 2) return;
+        lock = true;
+        const [x, y] = open; open = [];
+        if (x.v === y.v) {
+          found.push([x.i, y.i, c.ms()]); points(found.length * 3); sfx('good'); buzz();
+          await wait(260);
+          if (found.length === 8) c.stop();
+        } else { await wait(600); x.b.classList.remove('up'); y.b.classList.remove('up'); }
+        lock = false;
+      };
+      grid.append(b);
+    });
+    $('stage').append(grid);
+    await c.end;
+    return found;
+  },
+  async lights(d) {
+    const c = clock(d.duration), rounds = [], grid = el('div', 'grid g2');
+    let input = null, press;
+    const pads = [0, 1, 2, 3].map(i => {
+      const b = el('button', 'pad c' + i); b.setAttribute('aria-label', 'Light ' + (i + 1));
+      b.onpointerdown = () => { if (input && c.live()) { flash(i); press(i); } };
+      grid.append(b); return b;
+    });
+    function flash(i) { pads[i].classList.add('lit'); sfx('tap'); buzz(); setTimeout(() => pads[i].classList.remove('lit'), 260); }
+    $('stage').append(grid);
+    for (let len = 3; len <= 12 && c.live(); len++) {
+      $('hint').textContent = 'Watch…';
+      await wait(600);
+      for (const v of d.seq.slice(0, len)) { if (!c.live()) break; flash(v); await wait(470); }
+      $('hint').textContent = `Your turn: ${len} lights`;
+      input = [];
+      let ok = true;
+      while (ok && input.length < len && c.live()) {
+        const i = await Promise.race([new Promise(r => press = r), c.end]);
+        if (i === undefined) break;
+        input.push(i); ok = i === d.seq[input.length - 1];
+      }
+      if (!ok || input.length < len) { if (!ok) { sfx('bad'); buzz(true); } break; }
+      rounds.push(input); input = null; points(rounds.length * 4); sfx('good');
+    }
+    c.stop();
+    return rounds;
+  },
+};
+
+async function play(g) {
+  if (playing) return;
+  if (!me.left) { toast('No plays left. Watch an ad or invite a friend.'); return go('rewards'); }
+  playing = true;
+  try {
+    const d = await api('start', { game: g.id });
+    $('stage').replaceChildren(); $('hint').textContent = g.hint; points(0);
+    view('game'); FX.playing(true);
+    const data = await run[g.id](d);
+    // Server juda tez tugagan o'yinni qabul qilmaydi
+    await wait(g.id === 'catch' ? 0 : 1500);
+    const s = await api('finish', { data });
+    played++; render(s); view('result');
+    $('rtext').replaceChildren('points for ', fl(s.country), ' ' + names.of(s.country));
+    const n = { v: 0 };
+    if (G && !calm) G.to(n, { v: s.points, duration: 1, onUpdate: () => $('won').textContent = '+' + Math.round(n.v) });
+    else $('won').textContent = '+' + s.points;
+  } catch (e) { fail(e); go('home', await api('me').catch(() => me)); }
+  finally { playing = false; FX.playing(false); }
+}
+
+function share() {
+  const place = me.board.findIndex(([c]) => c === me.country) + 1;
+  const text = `${flag(me.country)} ${names.of(me.country)} ${place ? 'is #' + place : 'needs you'} in Battleworld 🎄 5 games before midnight. Help us win!`;
+  const url = `https://t.me/share/url?url=${encodeURIComponent(`https://t.me/${me.bot}?start=ref_${me.uid}`)}&text=${encodeURIComponent(text)}`;
+  try { tg.openTelegramLink(url); } catch { open(url); }
+}
+async function watch(kind, done) {
+  const btns = ['ad', 'gift', 'shield', 'dbl'].map($);
+  btns.forEach(b => b.disabled = true);
+  try {
+    const before = (await api('intent', { kind })).ads;
+    await window.Adsgram.init({ blockId: me.blockId }).show();
+    toast('Adding your reward…');
+    for (let i = 0; i < 6; i++) {
+      await wait(1500);
+      const s = await api('me');
+      if (s.ads > before) { render(s); toast(done); sfx('win'); return; }
+    }
+    toast('Reward is delayed. Reopen the game in a minute.');
+  } catch { toast('No ad available right now. Try later.'); }
+  finally { btns.forEach(b => b.disabled = false); }
+}
+$('ad').onclick = () => watch('play', 'You got +1 play');
+$('gift').onclick = () => watch('gift', 'Gift opened: extra plays added');
+$('shield').onclick = () => watch('shield', 'Shield ready for Gift Catch');
+$('dbl').onclick = () => watch('double', 'Points doubled for your country');
+$('share').onclick = $('rshare').onclick = share;
+$('back').onclick = async () => {
+  if (me.intId && played % 2 === 0) await window.Adsgram?.init({ blockId: me.intId }).show().catch(() => {});
+  go('home');
+};
+for (const b of $('nav').children) b.onclick = () => { go(b.dataset.go); api('me').then(render).catch(() => {}); };
+[0, 1, 2].forEach(n => $('t' + n).onclick = () => {
+  tab = n; [0, 1, 2].forEach(k => $('t' + k).setAttribute('aria-selected', k === n));
+  renderRanking(me); FX.rows($('board')); lenis?.scrollTo(0, { immediate: true }); lenis?.resize();
+});
+$('join').onclick = () => api('country', { country: chosen, ref }).then(s => go('home', s)).catch(fail);
+
+// Yangi yilgacha sanoq
+const target = new Date(2027, 0, 1).getTime();
+(function tick() {
+  const s = Math.max(0, Math.floor((target - Date.now()) / 1000));
+  if (!s) $('clock').replaceChildren(el('b', 'num', 'Happy 2027! 🎉'));
+  else $('clock').replaceChildren(...[[Math.floor(s / 86400), 'days'], [Math.floor(s / 3600) % 24, 'hours'], [Math.floor(s / 60) % 60, 'min'], [s % 60, 'sec']]
+    .map(([v, u]) => el('span', '', el('b', 'num', String(v).padStart(2, '0')), el('small', '', u))));
+  setTimeout(tick, 1000);
+})();
+
+// Qalin qor: 3 qatlam va qor parchalari
+const cv = $('snow'), cx = cv.getContext('2d');
+let flakes = [];
+function size() {
+  cv.width = innerWidth; cv.height = innerHeight;
+  flakes = Array.from({ length: 170 }, (_, i) => {
+    const z = i % 17 === 0 ? 3 : i % 3 === 0 ? 2 : 1;
+    return { z, x: Math.random() * cv.width, y: Math.random() * cv.height, r: z === 3 ? 7 + Math.random() * 6 : z * (.7 + Math.random()), v: z * .35 + Math.random() * .4 };
+  });
+}
+size(); addEventListener('resize', size);
+if (!calm) (function fall(t = 0) {
+  cx.clearRect(0, 0, cv.width, cv.height);
+  for (const f of flakes) {
+    f.y = f.y > cv.height + 12 ? -12 : f.y + f.v; f.x = (f.x + Math.sin(t / 1300 + f.r * 9) * .3 * f.z + cv.width) % cv.width;
+    if (f.z === 3) { cx.fillStyle = '#dff1ff88'; cx.font = `${f.r * 2}px system-ui`; cx.fillText('❅', f.x, f.y); }
+    else { cx.fillStyle = f.z === 2 ? '#ffffffcc' : '#ffffff77'; cx.beginPath(); cx.arc(f.x, f.y, f.r, 0, 7); cx.fill(); }
+  }
+  requestAnimationFrame(fall);
+})();
+
+const intro = wait(calm ? 0 : 1900);
+api('me').then(async s => {
+  me = s; await intro; $('splash').classList.add('gone');
+  if (s.country) return go('home', s);
+  s.countries.map(c => [names.of(c), c]).sort().forEach(([n, c]) => {
+    const b = el('button', '', fl(c), n); b.setAttribute('aria-pressed', 'false');
+    b.onclick = () => {
+      chosen = c;
+      for (const x of $('flags').children) x.setAttribute('aria-pressed', x === b);
+      $('join').disabled = false; $('join').textContent = 'Play for ' + n;
+    };
+    $('flags').append(b);
+  });
+  view('pick');
+}).catch(e => { $('splash').classList.add('gone'); $('loadmsg').textContent = e.message + '. Close the game and open it again.'; });

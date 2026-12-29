@@ -6,7 +6,7 @@ const crypto = require('node:crypto');
 const { BOT_TOKEN, APP_URL, REWARD_SECRET, ADSGRAM_BLOCK_ID = '', ADSGRAM_INT_ID = '', PORT = 8080, DATA_DIR = './data' } = process.env;
 if (!BOT_TOKEN || !REWARD_SECRET) throw new Error('BOT_TOKEN va REWARD_SECRET kerak');
 
-const FREE_PLAYS = 3, GAME_MS = 30000, STEP_MS = 600, LIFE_MS = 900, MAX_ADS = 10, MAX_INVITES = 5;
+const FREE_PLAYS = 5, GAME_MS = 30000, STEP_MS = 600, LIFE_MS = 900, MAX_ADS = 10, MAX_INVITES = 5;
 const COUNTRIES = 'UZ KZ KG TJ TM RU UA BY TR AZ AM GE IR IQ SA AE EG MA DZ NG KE ET ZA IN PK BD ID MY PH VN TH CN JP KR US CA MX BR AR CO PE VE CL GB DE FR IT ES PT NL PL RO CZ SE NO FI CH AT GR IL AF MN AU'.split(' ');
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 const HOOK_SECRET = sha('hook' + BOT_TOKEN);
@@ -39,6 +39,8 @@ function getUser(id) {
 function addPoints(u, pts) {
   u.today += pts;
   db.scores[u.country] = (db.scores[u.country] || 0) + pts;
+  db.total ||= {};
+  db.total[u.country] = (db.total[u.country] || 0) + pts;
 }
 const finalHour = () => new Date().getUTCHours() === 23;
 
@@ -58,13 +60,18 @@ function auth(initData) {
   } catch { return null; }
 }
 
+function ranking(u) {
+  const all = Object.values(db.users).filter(x => x.day === db.day && x.today > 0).sort((a, b) => b.today - a.today);
+  return { players: all.slice(0, 20).map(x => [x.name, x.country, x.today, x === u]), myRank: all.indexOf(u) + 1, online: all.length };
+}
 const state = (u, id) => ({
   uid: id, country: u.country, best: u.best, streak: u.streak,
   left: Math.max(0, FREE_PLAYS + (u.streak >= 3 ? 1 : 0) + u.bonus - u.used),
   ads: u.ads, adsLeft: MAX_ADS - u.ads, gifted: !!u.gifted, last: u.last, shield: !!u.shield, finalHour: finalHour(),
   board: Object.entries(db.scores).sort((a, b) => b[1] - a[1]),
-  players: Object.values(db.users).filter(x => x.day === db.day && x.today > 0)
-    .sort((a, b) => b.today - a.today).slice(0, 20).map(x => [x.name, x.country, x.today, x === u]),
+  total: Object.entries(db.total || {}).sort((a, b) => b[1] - a[1]),
+  today: u.today,
+  ...ranking(u),
   countries: COUNTRIES, blockId: ADSGRAM_BLOCK_ID, intId: ADSGRAM_INT_ID, bot: botName,
 });
 
@@ -82,7 +89,7 @@ function reward(u) {
 const targets = () => Array.from({ length: Math.floor((GAME_MS - LIFE_MS) / STEP_MS) }, (_, i) =>
   ({ at: i * STEP_MS, cell: crypto.randomInt(9), bomb: crypto.randomInt(5) === 0 }));
 
-// Ball faqat serverda hisoblanadi
+// Ball faqat serverda hisoblanadi (sovg'a tutish)
 function score(game, taps) {
   const seen = new Set();
   let n = 0;
@@ -95,6 +102,8 @@ function score(game, taps) {
   }
   return Math.max(0, n);
 }
+
+const games = require('./games')({ targets, catchScore: score, GAME_MS, LIFE_MS });
 
 const send = (res, code, data, type = 'application/json') => {
   res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store' });
@@ -111,7 +120,7 @@ const tg = (method, data) => fetch(`https://api.telegram.org/bot${BOT_TOKEN}/${m
 
 // Faqat ro'yxatdagi statik fayllar beriladi
 const STATIC = Object.fromEntries([
-  ['ui.css', 'text/css'], ['fx.js', 'text/javascript'], ['burst.json', 'application/json'],
+  ['ui.css', 'text/css'], ['fx.js', 'text/javascript'], ['play.js', 'text/javascript'], ['burst.json', 'application/json'],
   ...['tap', 'good', 'bad', 'win', 'open'].map(n => [`sfx/${n}.wav`, 'audio/wav']),
 ].map(([f, type]) => ['/' + f, { type, data: fs.readFileSync(path.join(__dirname, 'public', f)) }]));
 
@@ -142,7 +151,7 @@ const server = http.createServer(async (req, res) => {
       const link = ref ? `${APP_URL}?ref=${ref}` : APP_URL;
       if (m?.text?.startsWith('/start')) await tg('sendMessage', {
         chat_id: m.chat.id, parse_mode: 'HTML',
-        text: '🎄 <b>Country War: New Year Cup</b>\n\nCatch gifts for 30 seconds and lift your country to the top of the world before midnight ✨',
+        text: '🎄 <b>Avenzo Battleworld: New Year Cup</b>\n\n5 games. One country. Lift your flag to the top of the world before midnight ✨',
         reply_markup: { inline_keyboard: [[{ text: '🎮 Play for my country', web_app: { url: link } }]] },
       });
       return send(res, 200, {});
@@ -175,17 +184,33 @@ const server = http.createServer(async (req, res) => {
         return reply();
       }
       if (url.pathname === '/api/start') {
-        if (!u.country || state(u, id).left < 1) return send(res, 400, { error: 'No plays left' });
+        const kind = b.game || 'catch';
+        if (!Object.hasOwn(games, kind)) return send(res, 400, { error: 'Unknown game' });
+        if (!u.country || state(u, id).left < 1) return send(res, 400, { error: 'No plays left today' });
+        const game = games[kind];
+        const { secret, data } = game.create();
         u.used++; u.last = 0;
-        u.game = { start: Date.now(), targets: targets(), shield: !!u.shield, mult: finalHour() ? 2 : 1 };
-        u.shield = false; dirty = true;
-        return send(res, 200, { targets: u.game.targets, duration: GAME_MS, life: LIFE_MS, shield: u.game.shield });
+        u.game = { kind, start: Date.now(), mult: finalHour() ? 2 : 1, ...secret };
+        if (kind === 'catch') { u.game.shield = !!u.shield; u.shield = false; data.shield = u.game.shield; }
+        dirty = true;
+        return send(res, 200, { game: kind, ...data });
+      }
+      // Savol-javob: to'g'ri javob faqat javob berilgandan keyin ochiladi
+      if (url.pathname === '/api/answer') {
+        const g = u.game;
+        if (g?.kind !== 'quiz' || g.at >= g.answers.length || Date.now() - g.start > games.quiz.time + 3000)
+          return send(res, 400, { error: 'Quiz is over' });
+        const correct = g.answers[g.at++];
+        if (b.choice === correct) g.right++;
+        dirty = true;
+        return send(res, 200, { correct });
       }
       if (url.pathname === '/api/finish') {
         const g = u.game;
+        const rule = g && games[g.kind || 'catch'];
         const age = g ? Date.now() - g.start : 0;
-        if (!g || age < GAME_MS - 1000 || age > GAME_MS + 30000) return send(res, 400, { error: 'Invalid game' });
-        const pts = score(g, b.taps) * g.mult;
+        if (!rule || age < rule.min || age > rule.time + 30000) return send(res, 400, { error: 'Invalid game' });
+        const pts = rule.score(g, b.data ?? b.taps) * g.mult;
         u.game = null; u.best = Math.max(u.best, pts); u.last = pts; dirty = true;
         if (u.lastPlay !== today()) { u.streak++; u.lastPlay = today(); }
         addPoints(u, pts);
@@ -206,8 +231,8 @@ server.listen(PORT, async () => {
     botName = (await tg('getMe', {})).result.username;
     console.log(await tg('setWebhook', { url: APP_URL + '/webhook', secret_token: HOOK_SECRET }));
     await tg('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Play', web_app: { url: APP_URL } } });
-    await tg('setMyDescription', { description: '🎄 New Year Cup: play 30 seconds, score for your country and climb the world ranking.' });
-    await tg('setMyShortDescription', { short_description: '30 seconds. Your country. New Year Cup 🎄' });
+    await tg('setMyDescription', { description: '🎄 New Year Cup: 5 quick games, score for your country and climb the world ranking.' });
+    await tg('setMyShortDescription', { short_description: '5 games. Your country. New Year Cup 🎄' });
     await tg('setMyCommands', { commands: [{ command: 'start', description: 'Play the New Year Cup' }] });
   } catch (e) { console.error('Telegram:', e.message); }
 });
