@@ -84,6 +84,7 @@ function give(u, kind, n) {
   else if (kind === 'spins') u.spins += n;
   else if (kind === 'hints') u.hints += n;
   else if (kind === 'shield') u.shield = true;
+  else if (kind === 'tc') { /* Tencoin kuchaytirgichi ilovaning o'zida beriladi */ }
   else if (kind === 'spin') u.spins++;
   else if (kind === 'boost') u.boost = true;
   else if (kind === 'hint') u.hints += 2;
@@ -101,7 +102,7 @@ const state = (u, id) => ({
   total: full(db.total || {}),
   today: u.today,
   ...ranking(u),
-  spins: u.spins, hints: u.hints, boost: !!u.boost, quests: quests(u), prizes: PRIZES.map(p => [p[0], p[1]]), inline,
+  invites: u.invites, spins: u.spins, hints: u.hints, boost: !!u.boost, quests: quests(u), prizes: PRIZES.map(p => [p[0], p[1]]), inline,
   countries: COUNTRIES, blockId: ADSGRAM_BLOCK_ID, intId: ADSGRAM_INT_ID, bot: botName,
 });
 
@@ -175,7 +176,7 @@ async function checkBot() {
 
 // Faqat ro'yxatdagi statik fayllar beriladi
 const STATIC = Object.fromEntries([
-  ['ui.css', 'text/css'], ['fx.js', 'text/javascript'], ['play.js', 'text/javascript'], ['icons.js', 'text/javascript'], ['burst.json', 'application/json'],
+  ['ui.css', 'text/css'], ['tencoin.css', 'text/css'], ['tencoin.js', 'text/javascript'], ['fx.js', 'text/javascript'], ['play.js', 'text/javascript'], ['icons.js', 'text/javascript'], ['burst.json', 'application/json'],
   ...['tap', 'good', 'bad', 'win', 'open', 'tick', 'reward'].map(n => [`sfx/${n}.wav`, 'audio/wav']),
 ].map(([f, type]) => ['/' + f, { type, data: fs.readFileSync(path.join(__dirname, 'public', f)) }]));
 
@@ -250,7 +251,7 @@ const server = http.createServer(async (req, res) => {
         return reply();
       }
       if (url.pathname === '/api/intent') {
-        const ok = u.ads < MAX_ADS && ({ play: true, double: u.last > 0, gift: !u.gifted, shield: !u.shield, spin: true, boost: !u.boost, hint: u.hints < 10 })[b.kind];
+        const ok = u.ads < MAX_ADS && ({ play: true, double: u.last > 0, gift: !u.gifted, shield: !u.shield, spin: true, boost: !u.boost, hint: u.hints < 10, tc: true })[b.kind];
         if (!ok) return send(res, 400, { error: 'This reward is not available now' });
         u.intent = b.kind; dirty = true;
         return reply();

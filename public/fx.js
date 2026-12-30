@@ -13,10 +13,10 @@
   function muteIcon() { $('mute').replaceChildren(icon(muted ? 'belloff' : 'bell')); }
 
   // BackButton: menyu yoki natija ekranini yopadi
-  let sheetOpen = false, screen = 'load';
+  let sheetOpen = false, screen = 'load', over = null;
   function backButton() {
     if (!since('6.1')) return;
-    if (sheetOpen || screen === 'result' || screen === 'game' || screen === 'wheel') tg.BackButton.show(); else tg.BackButton.hide();
+    if (over || sheetOpen || screen === 'result' || screen === 'game' || screen === 'wheel') tg.BackButton.show(); else tg.BackButton.hide();
   }
   function sheet(open) {
     if (open === sheetOpen) return;
@@ -28,6 +28,7 @@
   window.FX = {
     sfx(name) { if (!muted) sounds[name]?.play(); return !!sounds[name]; },
     get muted() { return muted; },
+    overlay(close) { over = close; backButton(); },
     screen(id) {
       screen = id; backButton();
       if (id === 'result') { this.sfx('win'); try { tg.HapticFeedback.notificationOccurred('success'); } catch {} }
@@ -45,7 +46,16 @@
     const b = e.target.closest('button');
     if (!b || b.disabled || b.classList.contains('cell')) return;
     FX.sfx('tap');
-    try { tg.HapticFeedback.impactOccurred(b.matches('.main,.gold,.claim,#dbl') ? 'medium' : 'light'); } catch {}
+    try { tg.HapticFeedback.impactOccurred('medium'); } catch {}
+    if (calm) return;
+    // Tugma ichidagi yorug'lik to'lqini
+    const r = b.getBoundingClientRect(), dot = document.createElement('span');
+    dot.className = 'ripple'; dot.style.left = e.clientX - r.left + 'px'; dot.style.top = e.clientY - r.top + 'px';
+    const cs = getComputedStyle(b);
+    if (cs.position === 'static') b.style.position = 'relative';
+    b.style.overflow = 'hidden';
+    b.append(dot);
+    dot.animate([{ transform: 'scale(1)', opacity: .28 }, { transform: `scale(${Math.max(r.width, r.height) / 8})`, opacity: 0 }], { duration: 450, easing: 'ease-out' }).onfinish = () => dot.remove();
   }, { passive: true });
 
   $('mute').addEventListener('click', () => {
@@ -56,7 +66,7 @@
   $('help').addEventListener('click', () => sheet(true));
   $('veil').addEventListener('click', () => sheet(false));
   $('close').addEventListener('click', () => sheet(false));
-  if (since('6.1')) tg.BackButton.onClick(() => sheetOpen ? sheet(false) : screen === 'result' ? $('back').click() : screen === 'wheel' ? $('wheelback').click() : screen === 'game' && $('exit').click());
+  if (since('6.1')) tg.BackButton.onClick(() => over ? over() : sheetOpen ? sheet(false) : screen === 'result' ? $('back').click() : screen === 'wheel' ? $('wheelback').click() : screen === 'game' && $('exit').click());
   if (since('8.0') && tg.platform !== 'tdesktop') {
     $('a2hs').hidden = false;
     $('a2hs').addEventListener('click', () => tg.addToHomeScreen());

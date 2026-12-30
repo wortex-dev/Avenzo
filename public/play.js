@@ -59,7 +59,7 @@ GAMES.forEach(g => {
 });
 
 function render(s) {
-  me = s;
+  me = s; window.tcState = s;
   const at = s.board.findIndex(([c]) => c === s.country), pts = s.board[at]?.[1] || 0;
   $('rankcard').replaceChildren(el('b', '', fl(s.country), pts ? `#${at + 1}` : '—'), el('small', '', names.of(s.country)));
   $('mycard').replaceChildren(el('b', '', String(s.today)), el('small', '', 'your points'));
@@ -411,7 +411,7 @@ async function watch(kind, done) {
     for (let i = 0; i < 6; i++) {
       await wait(1500);
       const s = await api('me');
-      if (s.ads > before) { render(s); toast(done); sfx('reward'); return; }
+      if (s.ads > before) { render(s); toast(done); sfx('reward'); return true; }
     }
     toast('Reward is delayed. Reopen the game in a minute.');
   } catch { toast('No ad available right now. Try later.'); }
@@ -437,11 +437,15 @@ $('spinad').onclick = $('wheelad').onclick = () => watch('spin', 'You got +1 spi
 $('boost').onclick = () => watch('boost', 'x2 booster is ready');
 $('hintad').onclick = () => watch('hint', 'You got 2 hints');
 $('share').onclick = $('rshare').onclick = share;
+window.tcShare = share; window.watch = watch;
 $('back').onclick = async () => {
   if (me.intId && played % 2 === 0) await window.Adsgram?.init({ blockId: me.intId }).show().catch(() => {});
   go('home');
 };
-for (const b of $('nav').children) b.onclick = () => { go(b.dataset.go); api('me').then(render).catch(() => {}); };
+for (const b of $('nav').children) b.onclick = () => {
+  const swap = () => go(b.dataset.go);
+  document.startViewTransition && !calm ? document.startViewTransition(swap) : swap();
+  api('me').then(render).catch(() => {}); };
 [0, 1, 2].forEach(n => $('t' + n).onclick = () => {
   tab = n; [0, 1, 2].forEach(k => $('t' + k).setAttribute('aria-selected', k === n));
   renderRanking(me); $('scroll').scrollTop = 0;
