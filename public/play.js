@@ -1,13 +1,14 @@
 const $ = id => document.getElementById(id);
 const tg = window.Telegram?.WebApp;
 try { tg.ready(); tg.expand(); tg.disableVerticalSwipes?.(); } catch {}
-const G = window.gsap, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const names = new Intl.DisplayNames(['en'], { type: 'region' });
 const flag = c => String.fromCodePoint(...[...c].map(x => 127397 + x.charCodeAt()));
 const ref = new URLSearchParams(location.search).get('ref') || tg?.initDataUnsafe?.start_param?.match(/^ref_(\d+)$/)?.[1];
 const wait = ms => new Promise(r => setTimeout(r, ms));
 function img(src, alt) {
   const i = Object.assign(new Image(), { className: 'e', alt, src });
+  i.loading = 'lazy'; i.decoding = 'async';
   i.onerror = () => i.replaceWith(alt);
   return i;
 }
@@ -21,8 +22,8 @@ const GAMES = [
   { id: 'math', icon: 'bolt', name: 'Math Rush', info: 'Think fast', hint: 'Right +2, wrong −1.' },
   { id: 'memory', icon: 'snow', name: 'Ice Memory', info: 'Find the pairs', hint: 'Find all 8 pairs. Faster means more points.' },
   { id: 'lights', icon: 'bell', name: 'Light Code', info: 'Repeat the lights', hint: 'Watch the lights, then repeat them.' },
-  { id: 'emoji', emo: '🧩', name: 'Emoji Riddle', info: 'Read the emoji', hint: 'What do the emoji mean?' },
-  { id: 'spot', emo: '🔎', name: 'Odd One Out', info: 'Spot it fast', hint: 'Tap the one that is different. +3, miss −1.' },
+  { id: 'emoji', icon: 'flag', name: 'Flag Master', info: 'Name the country', hint: '8 flags. 5 points each.' },
+  { id: 'spot', icon: 'spot', name: 'Odd One Out', info: 'Spot it fast', hint: 'Tap the one that is different. +3, miss −1.' },
 ];
 let me, tab = 0, page = 'home', played = 0, chosen = '', playing = false, toastTimer;
 
@@ -48,12 +49,11 @@ function view(id) {
     page = id;
     for (const b of $('nav').children) b.setAttribute('aria-current', b.dataset.go === id);
   }
-  if (G && !calm) G.from($(id).children, { y: 22, opacity: 0, scale: .96, duration: .45, stagger: .05, ease: 'back.out(1.4)', clearProps: 'all' });
   FX.screen(id);
 }
 
 GAMES.forEach(g => {
-  const b = el('button', 'tile ' + g.id, el('span', 'art', g.emo || icon(g.icon)), el('b', '', g.name, el('small', '', g.info)));
+  const b = el('button', 'tile ' + g.id, el('span', 'art', icon(g.icon)), el('b', '', g.name, el('small', '', g.info)));
   b.onclick = () => play(g);
   $('tiles').append(b);
 });
@@ -84,12 +84,12 @@ function render(s) {
   $('dbl').hidden = !ads || !s.last;
   if (!$('ranking').hidden) renderRanking(s);
 }
-const PRIZE = (k, n) => ({ points: `+${n} pts`, plays: `+${n} play${n > 1 ? 's' : ''}`, hints: `${n} hints`, spins: `+${n} spin`, shield: '🛡 Shield', boost: '🚀 x2' })[k];
+const PRIZE = (k, n) => ({ points: `+${n} pts`, plays: `+${n} play${n > 1 ? 's' : ''}`, hints: `${n} hints`, spins: `+${n} spin`, shield: 'Shield', boost: 'x2 boost' })[k];
 function renderQuests(s) {
   $('quests').replaceChildren(...s.quests.map(q => {
     const ready = q.have >= q.need && !q.claimed;
     const bar = el('i'); bar.style.width = q.have / q.need * 100 + '%';
-    const b = el('button', 'claim', q.claimed ? '✅' : ready ? 'Claim' : PRIZE(q.kind, q.n));
+    const b = el('button', 'claim', q.claimed ? icon('check') : ready ? 'Claim' : PRIZE(q.kind, q.n));
     b.disabled = !ready;
     b.onclick = () => api('claim', { id: q.id }).then(s => { render(s); sfx('reward'); toast(`Reward: ${PRIZE(q.kind, q.n)}`); }).catch(fail);
     return el('div', 'quest' + (ready ? ' ready' : ''), el('div', '', el('b', '', q.text), el('small', '', `${q.have}/${q.need}`), el('span', 'track', bar)), b);
@@ -159,7 +159,7 @@ function renderRanking(s) {
   if (!rows.length) $('board').append(el('li', 'empty', 'No players yet today. Take the first place.'));
 }
 function go(id, s = me) {
-  view(id); render(s); FX.rows($('board'));
+  view(id); render(s);
 }
 // Reyting jonli yangilanadi
 setInterval(() => { if (page === 'ranking' && !$('ranking').hidden && !document.hidden) api('me').then(render).catch(() => {}); }, 8000);
@@ -211,7 +211,6 @@ const run = {
         const tag = el('span', 'pts', text);
         tag.style.color = bomb ? '#ff7b84' : '#ffcd6b';
         b.replaceChildren(tag); sfx(bomb ? 'bad' : 'good'); buzz(bomb);
-        if (bomb && G && !calm) G.fromTo(grid, { x: -10 }, { x: 0, duration: .4, ease: 'elastic.out(1,.2)' });
       };
       grid.append(b); return b;
     });
@@ -237,15 +236,15 @@ const run = {
       let pick;
       const picked = new Promise(r => pick = r);
       const opts = q.options.map((o, i) => { const b = el('button', 'opt', o); b.onclick = () => pick(i); return b; });
-      const half = el('button', 'hintbtn', `🔮 50/50 (${me.hints})`);
+      const half = el('button', 'hintbtn', `50/50 hint (${me.hints})`);
       half.hidden = !me.hints;
       half.onclick = async () => {
         half.disabled = true;
         try { const s = await api('hint'); me = s; s.remove.forEach(k => { opts[k].disabled = true; opts[k].classList.add('gone'); }); half.hidden = true; }
         catch (e) { fail(e); }
       };
-      const big = /^\p{Extended_Pictographic}/u.test(q.q) && !q.q.includes(' ');
-      $('stage').replaceChildren(el('div', 'qa', el('p', 'count', `Question ${n + 1} of ${d.questions.length}`), el('p', big ? 'q huge' : 'q', q.q), ...opts, half));
+      const flagq = /^[A-Z]{2}$/.test(q.q);
+      $('stage').replaceChildren(el('div', 'qa', el('p', 'count', `Question ${n + 1} of ${d.questions.length}`), el('p', flagq ? 'q flagq' : 'q', flagq ? fl(q.q) : q.q), ...opts, half));
       const i = await Promise.race([picked, c.end]);
       if (i === undefined || quit) break;
       opts.forEach(b => b.disabled = true);
@@ -267,9 +266,9 @@ const run = {
       if (!r) return c.stop();
       const grid = el('div', 'grid spotgrid');
       grid.style.gridTemplate = `repeat(${Math.sqrt(r.size)},1fr)/repeat(${Math.sqrt(r.size)},1fr)`;
-      grid.style.fontSize = `${52 / Math.sqrt(r.size)}cqmin`;
       for (let i = 0; i < r.size; i++) {
-        const b = el('button', 'cell', i === r.at ? r.odd : r.base);
+        const b = el('button', 'cell', icon(i === r.at ? r.odd : r.base));
+        b.setAttribute('aria-label', 'Spot ' + (i + 1));
         b.onpointerdown = () => {
           if (!c.live()) return;
           taps.push(i);
@@ -380,7 +379,6 @@ async function play(g) {
   quit = false;
   if (!me.left) { toast('No plays left. Watch an ad or invite a friend.'); return go('rewards'); }
   playing = true;
-  cx.clearRect(0, 0, cv.width, cv.height);
   try {
     const d = await api('start', { game: g.id });
     $('stage').replaceChildren(); $('hint').textContent = g.hint; points(0);
@@ -392,16 +390,14 @@ async function play(g) {
     const s = await api('finish', { data });
     played++; render(s); view('result');
     $('rtext').replaceChildren('points for ', fl(s.country), ' ' + names.of(s.country));
-    const n = { v: 0 };
-    if (G && !calm) G.to(n, { v: s.points, duration: 1, onUpdate: () => $('won').textContent = '+' + Math.round(n.v) });
-    else $('won').textContent = '+' + s.points;
+    $('won').textContent = '+' + s.points;
   } catch (e) { fail(e); go('home', await api('me').catch(() => me)); }
   finally { playing = false; FX.playing(false); }
 }
 
 function share() {
   const place = me.board.findIndex(([c]) => c === me.country) + 1;
-  const text = `${flag(me.country)} ${names.of(me.country)} ${place ? 'is #' + place : 'needs you'} in Battleworld 🎄 7 games before midnight. Help us win!`;
+  const text = `${flag(me.country)} ${names.of(me.country)} ${place ? 'is #' + place : 'needs you'} in Battleworld. 7 games before midnight. Help us win!`;
   const url = `https://t.me/share/url?url=${encodeURIComponent(`https://t.me/${me.bot}?start=ref_${me.uid}`)}&text=${encodeURIComponent(text)}`;
   try { tg.openTelegramLink(url); } catch { open(url); }
 }
@@ -448,7 +444,7 @@ $('back').onclick = async () => {
 for (const b of $('nav').children) b.onclick = () => { go(b.dataset.go); api('me').then(render).catch(() => {}); };
 [0, 1, 2].forEach(n => $('t' + n).onclick = () => {
   tab = n; [0, 1, 2].forEach(k => $('t' + k).setAttribute('aria-selected', k === n));
-  renderRanking(me); FX.rows($('board')); $('scroll').scrollTop = 0;
+  renderRanking(me); $('scroll').scrollTop = 0;
 });
 $('join').onclick = () => api('country', { country: chosen, ref }).then(s => go('home', s)).catch(fail);
 
@@ -456,34 +452,10 @@ $('join').onclick = () => api('country', { country: chosen, ref }).then(s => go(
 const target = new Date(2027, 0, 1).getTime();
 (function tick() {
   const s = Math.max(0, Math.floor((target - Date.now()) / 1000));
-  if (!s) $('clock').replaceChildren(el('b', 'num', 'Happy 2027! 🎉'));
+  if (!s) $('clock').replaceChildren(el('b', 'num', 'Happy 2027!'));
   else $('clock').replaceChildren(...[[Math.floor(s / 86400), 'days'], [Math.floor(s / 3600) % 24, 'hours'], [Math.floor(s / 60) % 60, 'min'], [s % 60, 'sec']]
     .map(([v, u]) => el('span', '', el('b', 'num', String(v).padStart(2, '0')), el('small', '', u))));
   setTimeout(tick, 1000);
-})();
-
-// Qalin qor: 3 qatlam va qor parchalari
-const cv = $('snow'), cx = cv.getContext('2d');
-let flakes = [];
-function size() {
-  cv.width = innerWidth; cv.height = innerHeight;
-  flakes = Array.from({ length: 60 }, (_, i) => {
-    const z = i % 17 === 0 ? 3 : i % 3 === 0 ? 2 : 1;
-    return { z, x: Math.random() * cv.width, y: Math.random() * cv.height, r: z === 3 ? 7 + Math.random() * 6 : z * (.7 + Math.random()), v: z * .35 + Math.random() * .4 };
-  });
-}
-size(); addEventListener('resize', size);
-let drawn = 0;
-if (!calm) (function fall(t = 0) {
-  requestAnimationFrame(fall);
-  if (t - drawn < 32 || playing || document.hidden) return;
-  drawn = t;
-  cx.clearRect(0, 0, cv.width, cv.height);
-  for (const f of flakes) {
-    f.y = f.y > cv.height + 12 ? -12 : f.y + f.v * 2; f.x = (f.x + Math.sin(t / 1300 + f.r * 9) * .3 * f.z + cv.width) % cv.width;
-    if (f.z === 3) { cx.fillStyle = '#dff1ff88'; cx.font = `${f.r * 2}px system-ui`; cx.fillText('❅', f.x, f.y); }
-    else { cx.fillStyle = f.z === 2 ? '#ffffffcc' : '#ffffff77'; cx.beginPath(); cx.arc(f.x, f.y, f.r, 0, 7); cx.fill(); }
-  }
 })();
 
 const intro = new Promise(done => $('enter').onclick = done);

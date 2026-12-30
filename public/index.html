@@ -3,22 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#070b24">
+<meta name="theme-color" content="#05060a">
 <title>Avenzo Battleworld: New Year Cup</title>
-<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet">
 <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
 <script defer src="https://sad.adsgram.ai/js/sad.min.js"></script>
-<script defer src="https://cdn.jsdelivr.net/npm/motion@11/dist/motion.js"></script>
-<script defer src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/howler/2.2.4/howler.min.js"></script>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie_light.min.js"></script>
 <link rel="stylesheet" href="/ui.css">
 </head>
 <body>
-<canvas id="snow"></canvas>
 <div id="splash">
-  <div class="globe" data-i="globe"></div>
+  <div class="globe" data-i="gem"></div>
   <p class="brand">AVENZO</p>
   <h1 class="mega">BATTLE<br>WORLD</h1>
   <p class="ribbon">New Year Cup 2027</p>
@@ -31,13 +26,9 @@
   <button class="btn main" id="enter">Enter the battle</button>
 </div>
 <main>
-  <svg class="garland" viewBox="0 0 360 26" preserveAspectRatio="xMidYMin meet" aria-hidden="true">
-    <path d="M0 2Q45 26 90 4T180 4T270 4T360 2" fill="none" stroke="#3d5a9c" stroke-width="1.5"/>
-    <circle cx="22" cy="14" r="5"/><circle cx="52" cy="17" r="5"/><circle cx="108" cy="14" r="5"/><circle cx="142" cy="17" r="5"/><circle cx="198" cy="14" r="5"/><circle cx="232" cy="17" r="5"/><circle cx="288" cy="14" r="5"/><circle cx="322" cy="16" r="5"/>
-  </svg>
   <header>
-    <div class="logo"><span data-i="tree"></span><p><small>AVENZO</small>Battleworld</p></div>
-    <div class="tools"><button id="help" class="iconbtn" aria-label="How to play"><i data-lucide="circle-help">?</i></button><button id="mute" class="iconbtn" aria-label="Sound on or off">🔔</button></div>
+    <div class="logo"><span data-i="gem"></span><p><small>AVENZO</small>Battleworld</p></div>
+    <div class="tools"><button id="help" class="iconbtn" aria-label="How to play"><span data-i="help"></span></button><button id="mute" class="iconbtn" aria-label="Sound on or off"></button></div>
   </header>
 
   <section id="load" class="center"><div class="skel" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><p id="loadmsg">Lighting up the tree…</p></section>
@@ -59,8 +50,8 @@
     </div>
     <p id="plays" class="center"></p>
     <div class="promos">
-      <button id="gowheel" class="promo wheel"><span>🎡</span><b>Lucky Wheel<small id="spinsleft"></small></b></button>
-      <button id="chatplay" class="promo chat"><span>💬</span><b>Play in a chat<small>Quiz race with friends</small></b></button>
+      <button id="gowheel" class="promo wheel"><span data-i="wheel"></span><b>Lucky Wheel<small id="spinsleft"></small></b></button>
+      <button id="chatplay" class="promo chat"><span data-i="chat"></span><b>Play in a chat<small>Quiz race with friends</small></b></button>
     </div>
     <div id="tiles"></div>
   </section>
@@ -81,24 +72,24 @@
     <button class="reward" id="gift"><span data-i="gift"></span><b>Gift box<small>Once a day: extra plays</small></b></button>
     <button class="reward" id="ad"><span data-i="ticket"></span><b>+1 play<small>Watch a short ad</small></b></button>
     <button class="reward" id="shield"><span data-i="shield"></span><b>Bomb shield<small>For your next Gift Catch</small></b></button>
-    <button class="reward" id="spinad"><span>🎡</span><b>Extra spin<small>Watch a short ad</small></b></button>
-    <button class="reward" id="boost"><span>🚀</span><b>x2 booster<small>Your next game counts double</small></b></button>
-    <button class="reward" id="hintad"><span>🔮</span><b>Two 50/50 hints<small>For Brain Quiz and Emoji Riddle</small></b></button>
+    <button class="reward" id="spinad"><span data-i="wheel"></span><b>Extra spin<small>Watch a short ad</small></b></button>
+    <button class="reward" id="boost"><span data-i="rocket"></span><b>x2 booster<small>Your next game counts double</small></b></button>
+    <button class="reward" id="hintad"><span data-i="wand"></span><b>Two 50/50 hints<small>For Brain Quiz and Emoji Riddle</small></b></button>
     <button class="reward" id="share"><span data-i="horn"></span><b>Invite a friend<small>You get +1 play when they join</small></b></button>
   </section>
 
   <section id="wheel" hidden>
-    <div class="gamebar"><button class="pill" id="wheelback">‹ Back</button></div>
+    <div class="gamebar"><button class="pill" id="wheelback"><span data-i="back"></span> Back</button></div>
     <h2 class="big center">Lucky Wheel</h2>
     <p class="sub" id="wheelinfo"></p>
-    <div class="wheelbox"><div class="pin">▼</div><div id="disc"></div><div class="hub">🎄</div></div>
+    <div class="wheelbox"><div class="pin"></div><div id="disc"></div><div class="hub" data-i="gem"></div></div>
     <p class="chase" id="prize"></p>
     <button class="btn main" id="spin">Spin</button>
-    <button class="btn gold" id="wheelad">🎬 Watch ad: +1 spin</button>
+    <button class="btn gold" id="wheelad"><span data-i="play"></span> Watch ad: +1 spin</button>
   </section>
 
   <section id="game" hidden>
-    <div class="gamebar"><button id="exit"><i data-lucide="log-out"></i> Exit game</button></div>
+    <div class="gamebar"><button id="exit"><span data-i="exit"></span> Exit game</button></div>
     <div id="hud" class="num"><span id="time"></span><span id="score"></span></div>
     <div id="bar"><i></i></div>
     <p class="sub" id="hint"></p>
@@ -109,8 +100,8 @@
     <div class="tree" data-i="star"></div>
     <div class="num" id="won">0</div>
     <h2 class="big" id="rtext"></h2>
-    <button class="btn main" id="dbl"><i data-lucide="zap"></i> Watch ad: double my points</button>
-    <button class="btn gold" id="rshare"><i data-lucide="send"></i> Call friends to help</button>
+    <button class="btn main" id="dbl"><span data-i="bolt"></span> Watch ad: double my points</button>
+    <button class="btn gold" id="rshare"><span data-i="send"></span> Call friends to help</button>
     <button class="btn" id="back">Back to games</button>
   </section>
 
@@ -120,19 +111,18 @@
     <button data-go="rewards"><span data-i="gift"></span>Rewards</button>
   </nav>
   <div id="toast" role="status" hidden></div>
-  <div id="celebrate" aria-hidden="true"></div>
-</main>
+  </main>
 <div id="veil" hidden></div>
 <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheettitle" hidden>
   <h2 id="sheettitle" class="center">How it works</h2>
   <ul class="help">
-    <li><i data-lucide="gamepad-2"></i> 7 games. Every game uses 1 play.</li>
-    <li><i data-lucide="flag"></i> All your points go to your country.</li>
-    <li><i data-lucide="flame"></i> Play 3 days in a row for an extra daily play.</li>
-    <li><i data-lucide="clock"></i> Points count double from 23:00 to 00:00 UTC.</li>
+    <li><span data-i="pad"></span> 7 games. Every game uses 1 play.</li>
+    <li><span data-i="flag"></span> All your points go to your country.</li>
+    <li><span data-i="fire"></span> Play 3 days in a row for an extra daily play.</li>
+    <li><span data-i="clock"></span> Points count double from 23:00 to 00:00 UTC.</li>
   </ul>
   <div class="stack">
-    <button class="btn" id="a2hs" hidden><i data-lucide="smartphone"></i> Add to home screen</button>
+    <button class="btn" id="a2hs" hidden><span data-i="phone"></span> Add to home screen</button>
     <button class="btn main" id="close">Got it</button>
   </div>
 </div>

@@ -181,11 +181,13 @@ const STATIC = Object.fromEntries([
 
 // Matnli fayllar siqib yuboriladi: telefonda tezroq ochiladi
 const PAGE = fs.readFileSync(path.join(__dirname, 'public/index.html'));
+const packed = new Map();
 function sendFile(req, res, type, data, cache) {
   const headers = { 'content-type': type, 'cache-control': cache, vary: 'accept-encoding' };
   if (!type.startsWith('audio') && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) {
     headers['content-encoding'] = 'gzip';
-    data = zlib.gzipSync(data);
+    if (!packed.has(data)) packed.set(data, zlib.gzipSync(data));
+    data = packed.get(data);
   }
   res.writeHead(200, headers);
   res.end(data);
@@ -220,8 +222,8 @@ const server = http.createServer(async (req, res) => {
       const link = ref ? `${APP_URL}?ref=${ref}` : APP_URL;
       if (m?.text?.startsWith('/start')) await tg('sendMessage', {
         chat_id: m.chat.id, parse_mode: 'HTML',
-        text: '🎄 <b>Avenzo Battleworld: New Year Cup</b>\n\n7 games. One country. Lift your flag to the top of the world before midnight ✨',
-        reply_markup: { inline_keyboard: [[{ text: '🎮 Play for my country', web_app: { url: link } }]] },
+        text: '◆ <b>Avenzo Battleworld: New Year Cup</b>\n\n7 games. One country. Lift your flag to the top of the world before midnight.',
+        reply_markup: { inline_keyboard: [[{ text: 'Play for my country', web_app: { url: link } }]] },
       });
       return send(res, 200, {});
     }
@@ -330,8 +332,8 @@ server.listen(PORT, async () => {
     await checkBot();
     console.log(await tg('setWebhook', { url: APP_URL + '/webhook', secret_token: HOOK_SECRET, allowed_updates: ['message', 'inline_query', 'callback_query'] }));
     await tg('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Play', web_app: { url: APP_URL } } });
-    await tg('setMyDescription', { description: '🎄 New Year Cup: 7 quick games, score for your country and climb the world ranking.' });
-    await tg('setMyShortDescription', { short_description: '7 games. Your country. New Year Cup 🎄' });
+    await tg('setMyDescription', { description: 'New Year Cup: 7 quick games, score for your country and climb the world ranking.' });
+    await tg('setMyShortDescription', { short_description: '7 games. Your country. New Year Cup' });
     await tg('setMyCommands', { commands: [{ command: 'start', description: 'Play the New Year Cup' }] });
   } catch (e) { console.error('Telegram:', e.message); }
 });
