@@ -37,15 +37,15 @@
   };
 
   try {
-    tg.setBackgroundColor('#05060a'); tg.setHeaderColor(since('6.9') ? '#05060a' : 'bg_color');
-    if (since('7.10')) tg.setBottomBarColor('#05060a');
+    tg.setBackgroundColor('#070709'); tg.setHeaderColor(since('6.9') ? '#070709' : 'bg_color');
+    if (since('7.10')) tg.setBottomBarColor('#070709');
   } catch {}
 
   document.addEventListener('pointerdown', e => {
     const b = e.target.closest('button');
     if (!b || b.disabled || b.classList.contains('cell')) return;
     FX.sfx('tap');
-    try { tg.HapticFeedback.selectionChanged(); } catch {}
+    try { tg.HapticFeedback.impactOccurred(b.matches('.main,.gold,.claim,#dbl') ? 'medium' : 'light'); } catch {}
   }, { passive: true });
 
   $('mute').addEventListener('click', () => {
