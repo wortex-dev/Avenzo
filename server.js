@@ -175,7 +175,7 @@ async function checkBot() {
 
 // Faqat ro'yxatdagi statik fayllar beriladi
 const STATIC = Object.fromEntries([
-  ['ui.css', 'text/css'], ['fx.js', 'text/javascript'], ['play.js', 'text/javascript'], ['icons.js', 'text/javascript'], ['burst.json', 'application/json'],
+  ['ui.css', 'text/css'], ['fx.js', 'text/javascript'], ['play.js', 'text/javascript'], ['icons.js', 'text/javascript'], ['apple-emoji.js', 'text/javascript'], ['burst.json', 'application/json'],
   ...['tap', 'good', 'bad', 'win', 'open', 'tick', 'reward'].map(n => [`sfx/${n}.wav`, 'audio/wav']),
 ].map(([f, type]) => ['/' + f, { type, data: fs.readFileSync(path.join(__dirname, 'public', f)) }]));
 

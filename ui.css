@@ -241,6 +241,14 @@ h3{font-size:17px;flex:none;margin-top:4px}
 .spotgrid .cell{font-size:inherit;border-radius:18px;border-top-width:3px;padding:0}.spotgrid{gap:6px}.cell.miss{background:#ff2e7e66}
 @media (max-height:640px){#tiles{grid-auto-rows:92px;min-height:0}.promo small{display:none}}
 
-/* Apple-style emoji artwork: consistent emoji appearance across Android, iOS and desktop. */
-.apple-emoji{display:inline-block;width:1.2em;height:1.2em;object-fit:contain;vertical-align:-.22em;line-height:1;pointer-events:none;user-select:none}
-button .apple-emoji{vertical-align:-.2em}
+
+/* Apple emoji images: same artwork on iPhone, Android and desktop */
+.apple-emoji {
+  display: inline-block;
+  width: 1.18em;
+  height: 1.18em;
+  object-fit: contain;
+  vertical-align: -0.22em;
+  margin: 0 0.025em;
+  pointer-events: none;
+}

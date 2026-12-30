@@ -1,64 +1,93 @@
-/* Render Unicode emoji with Apple-style artwork in the Mini App on every device. */
+/*
+ * Avenzo Apple Emoji renderer
+ * Uses the Apple artwork image set so emoji look consistent on iOS, Android
+ * and desktop. Emoji text remains in the DOM as alt text for accessibility.
+ */
 (() => {
   'use strict';
-  const BASE = 'https://cdn.jsdelivr.net/npm/emoji-datasource-apple@16.0.0/img/apple/64/';
-  const segmenter = typeof Intl !== 'undefined' && Intl.Segmenter
-    ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
-  const emojiTest = /\p{Extended_Pictographic}/u;
-  const regionalTest = /[\u{1F1E6}-\u{1F1FF}]{2}/u;
-  const skipTags = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'INPUT', 'NOSCRIPT', 'CODE', 'PRE']);
 
-  function codepoints(s) {
-    return Array.from(s, ch => ch.codePointAt(0).toString(16)).filter(x => x !== 'fe0e').join('-');
+  const BASE = 'https://cdn.jsdelivr.net/npm/emoji-datasource-apple@16.0.0/img/apple/64/';
+  const EMOJI_TEST = /[\p{Extended_Pictographic}\p{Regional_Indicator}\u20E3]/u;
+  const segmenter = typeof Intl.Segmenter === 'function'
+    ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+    : null;
+
+  function codeFile(glyph) {
+    return Array.from(glyph, ch => ch.codePointAt(0).toString(16)).join('-').toLowerCase() + '.png';
   }
-  function isEmoji(s) { return emojiTest.test(s) || regionalTest.test(s); }
-  function replaceTextNode(node) {
-    const value = node.nodeValue;
-    if (!value || !isEmoji(value)) return;
-    const parts = segmenter ? Array.from(segmenter.segment(value), x => x.segment) : Array.from(value);
+
+  function makeImage(glyph) {
+    const img = document.createElement('img');
+    img.className = 'apple-emoji';
+    img.alt = glyph;
+    img.draggable = false;
+    img.decoding = 'async';
+    img.loading = 'lazy';
+    img.src = BASE + codeFile(glyph);
+    img.onerror = () => {
+      const fallback = document.createTextNode(glyph);
+      img.replaceWith(fallback);
+    };
+    return img;
+  }
+
+  function splitGraphemes(text) {
+    if (segmenter) return Array.from(segmenter.segment(text), part => part.segment);
+    // Fallback for older embedded WebViews: preserve surrogate pairs and joiners.
+    return Array.from(text);
+  }
+
+  function processTextNode(node) {
+    if (!node || node.nodeType !== Node.TEXT_NODE || !node.nodeValue || !EMOJI_TEST.test(node.nodeValue)) return;
+    const parts = splitGraphemes(node.nodeValue);
+    if (!parts.some(part => EMOJI_TEST.test(part))) return;
+
     const fragment = document.createDocumentFragment();
-    let changed = false;
     for (const part of parts) {
-      if (isEmoji(part)) {
-        const img = document.createElement('img');
-        img.className = 'apple-emoji';
-        img.alt = part;
-        img.draggable = false;
-        img.decoding = 'async';
-        img.loading = 'lazy';
-        img.src = BASE + codepoints(part) + '.png';
-        img.onerror = () => { img.replaceWith(document.createTextNode(img.alt)); };
-        fragment.appendChild(img);
-        changed = true;
-      } else fragment.appendChild(document.createTextNode(part));
+      fragment.appendChild(EMOJI_TEST.test(part) ? makeImage(part) : document.createTextNode(part));
     }
-    if (changed) node.replaceWith(fragment);
+    node.parentNode?.replaceChild(fragment, node);
   }
-  function scan(root) {
+
+  function processTree(root) {
     if (!root) return;
-    if (root.nodeType === Node.TEXT_NODE) { replaceTextNode(root); return; }
+    if (root.nodeType === Node.TEXT_NODE) {
+      processTextNode(root);
+      return;
+    }
     if (root.nodeType !== Node.ELEMENT_NODE && root !== document) return;
-    if (root.nodeType === Node.ELEMENT_NODE && (skipTags.has(root.tagName) || root.classList.contains('apple-emoji'))) return;
+    const excluded = 'SCRIPT,STYLE,TEXTAREA,INPUT,SVG,CODE,PRE,.apple-emoji';
+    if (root.nodeType === Node.ELEMENT_NODE && root.matches(excluded)) return;
+
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-      acceptNode(n) {
-        const p = n.parentElement;
-        if (!p || skipTags.has(p.tagName) || p.closest('.apple-emoji')) return NodeFilter.FILTER_REJECT;
-        return isEmoji(n.nodeValue || '') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      acceptNode(node) {
+        const parent = node.parentElement;
+        if (!parent || parent.closest(excluded)) return NodeFilter.FILTER_REJECT;
+        return EMOJI_TEST.test(node.nodeValue || '') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
       }
     });
-    const nodes = []; while (walker.nextNode()) nodes.push(walker.currentNode);
-    nodes.forEach(replaceTextNode);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(processTextNode);
   }
+
   function start() {
-    scan(document.body);
+    processTree(document.body);
     const observer = new MutationObserver(records => {
       for (const record of records) {
-        if (record.type === 'characterData') scan(record.target);
-        for (const added of record.addedNodes || []) scan(added);
+        if (record.type === 'childList') {
+          record.addedNodes.forEach(processTree);
+        } else if (record.type === 'characterData') {
+          processTextNode(record.target);
+        }
       }
     });
     observer.observe(document.body, { childList: true, subtree: true, characterData: true });
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
-  else start();
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start, { once: true });
+  } else {
+    start();
+  }
 })();
