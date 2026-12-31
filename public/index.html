@@ -45,6 +45,7 @@
 
   <section id="home" hidden>
     <p id="cupname" class="center">Weekly Cup</p>
+    <a id="sponsor" class="center" hidden></a>
     <div id="clock" aria-label="Time left in this week’s cup"></div>
     <div class="bento">
       <button id="rankcard" class="stat wide"></button>
@@ -57,6 +58,7 @@
       <button id="chatplay" class="promo chat"><span data-i="chat"></span><b>Play in a chat<small>Quiz race with friends</small></b></button>
     </div>
     <div id="tiles"></div>
+    <button class="bizcard"><span data-i="horn"></span><b>Battleworld Business<small>Promote your channel or brand</small></b></button>
   </section>
 
   <section id="ranking" hidden>
@@ -71,6 +73,7 @@
   <section id="rewards" hidden>
     <h2 class="big center">Winter rewards</h2>
     <p class="sub" id="wallet"></p>
+    <button class="bizcard"><span data-i="horn"></span><b>Battleworld Business<small>Promote your channel or brand</small></b></button>
     <h3>Frost shop</h3>
     <div id="shop"></div>
     <h3>Daily quests</h3>
@@ -83,6 +86,18 @@
     <button class="reward" id="boost"><span data-i="rocket"></span><b>x2 booster<small>Your next game counts double</small></b></button>
     <button class="reward" id="hintad"><span data-i="wand"></span><b>Two 50/50 hints<small>For Brain Quiz and Emoji Riddle</small></b></button>
     <button class="reward" id="share"><span data-i="horn"></span><b>Invite a friend<small>+1 play and 1 wheel spin when they join</small></b></button>
+  </section>
+
+  <section id="business" hidden>
+    <div class="gamebar"><button class="pill" id="bizback"><span data-i="back"></span> Back</button></div>
+    <h2 class="big center">Battleworld Business</h2>
+    <p class="sub">Get your channel, bot or brand in front of players from around the world.</p>
+    <div class="biz"><span data-i="send"></span><p><b>Sponsored task</b>Players join your channel to earn Tencoin. Joins are checked by Telegram, and you choose the limit.</p></div>
+    <div class="biz"><span data-i="rocket"></span><p><b>Bot or app promo</b>A task that opens your bot, app or post.</p></div>
+    <div class="biz"><span data-i="cup"></span><p><b>Weekly cup sponsor</b>Your name on the home screen and the welcome message.</p></div>
+    <div class="biz"><span data-i="sparkle"></span><p><b>Custom work</b>A branded coin or quiz questions about your product.</p></div>
+    <button class="btn main" id="bizcontact"></button>
+    <p class="sub">Price and dates are agreed in the chat.</p>
   </section>
 
   <section id="wheel" hidden>
@@ -139,6 +154,7 @@
 <script defer src="/fx.js"></script>
 <script defer src="/play.js"></script>
 <script defer src="/tc-core.js"></script>
+<script defer src="/coin3d.js"></script>
 <script defer src="/tencoin.js"></script>
 </body>
 </html>

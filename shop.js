@@ -4,6 +4,8 @@ const ITEMS = [
   ['plays', '10 extra game plays', 'Play 10 more games today', 25],
   ['energy', 'Energy pack', '5 Full Energy and 5 Turbo Rockets', 35],
   ['spins', '10 wheel spins', 'Ten spins of the Lucky Wheel', 40],
+  ['tc100k', '100,000 Tencoin', 'Instant Tencoin for new coins and boosts', 50],
+  ['tc1m', '1,000,000 Tencoin', 'The big bag: unlock rare coins fast', 300],
   ['vip', 'Frost VIP · 7 days', 'x2 Tencoin from every tap for 7 days', 150],
 ];
 
@@ -37,7 +39,7 @@ module.exports = ({ db, tg, getUser, grantTc, save, support }) => ({
       if (item === 'plays') user.bonus += 10;
       else if (item === 'spins') user.spins += 10;
       else if (item === 'energy') grantTc(user, 'pack');
-      else grantTc(user, 'vip');
+      else grantTc(user, item);
       save(true);
       await tg('sendMessage', { chat_id: m.chat.id, text: '❄️ Payment received. Your item is in the game.' });
       return true;

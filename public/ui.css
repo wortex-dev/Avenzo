@@ -238,3 +238,10 @@ background-image:radial-gradient(2.5px 2.5px at 20px 30px,#fff,#0000),radial-gra
 /* Xabar tepada chiqadi: pastdagi tugmalarni yopmaydi */
 #toast{top:calc(var(--tg-content-safe-area-inset-top,0px) + 70px);bottom:auto;position:fixed;max-width:420px;margin:auto;pointer-events:none}
 #splash .globe .coin{display:block;width:132px;height:132px;border-radius:50%;filter:drop-shadow(0 0 28px #a855f7aa)}
+
+.bizcard{display:flex;align-items:center;gap:12px;width:100%;padding:14px;border-radius:20px;border:1px solid var(--gold);background:linear-gradient(135deg,#3a2a08,#141c3e);text-align:left;font-size:22px}
+.bizcard b{font-size:14px}.bizcard small,.biz p{display:block;font-size:12px;font-weight:500;color:var(--mist)}
+.biz{display:flex;gap:12px;align-items:flex-start;padding:14px;border-radius:20px;border:1px solid var(--line);background:var(--panel);font-size:22px}
+.biz p{margin:0}.biz b{display:block;font-size:14px;color:#fff;margin-bottom:2px}
+#business{display:flex;flex-direction:column;gap:10px}#business[hidden]{display:none}
+#sponsor{display:block;font-size:12px;font-weight:700;color:var(--gold2);text-decoration:underline}#sponsor[hidden]{display:none}

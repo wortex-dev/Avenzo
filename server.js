@@ -115,6 +115,7 @@ const state = (u, id) => ({
   uid: id, country: u.country, best: u.best, streak: u.streak,
   left: Math.max(0, FREE_PLAYS + (u.streak >= 3 ? 1 : 0) + u.bonus - u.used),
   ads: u.ads, adsLeft: MAX_ADS - u.ads, gifted: !!u.gifted, last: u.last, shield: !!u.shield, finalHour: finalHour(),
+  sponsor: db.sponsor || null, contact: CONTACT,
   board: full(db.total || {}), season: db.season, champ: db.champ || null, bests: u.bests || {},
   shop: shop.items, gameX: POINTS_X,
   today: u.gamePts,
@@ -197,6 +198,8 @@ async function checkBot() {
 
 const tc = require('./tc')({ db, tg, addPoints: (u, pts) => addPoints(u, pts, true), perPoint: TC_PER_POINT });
 const shop = require('./shop')({ db, tg, getUser, grantTc: tc.grant, save: now => { dirty = true; if (now) save(); }, support: process.env.SUPPORT || '@alterarena' });
+const CONTACT = process.env.ADMIN_USERNAME || 'lusstrex';
+const business = require('./business')({ db, tg, botId: Number(BOT_TOKEN.split(':')[0]) || 0, contact: CONTACT, save: () => { dirty = true; } });
 // Oldin alohida turgan Tencoin reytingi umumiy reytingga qo'shiladi
 if (db.tcboard) {
   db.total ||= {};
@@ -206,7 +209,7 @@ if (db.tcboard) {
 
 // Faqat ro'yxatdagi statik fayllar beriladi
 const STATIC = Object.fromEntries([
-  ['ui.css', 'text/css'], ['tencoin.css', 'text/css'], ['tencoin.js', 'text/javascript'], ['tc-core.js', 'text/javascript'], ['fx.js', 'text/javascript'], ['play.js', 'text/javascript'], ['icons.js', 'text/javascript'], ['burst.json', 'application/json'],
+  ['ui.css', 'text/css'], ['tencoin.css', 'text/css'], ['tencoin.js', 'text/javascript'], ['tc-core.js', 'text/javascript'], ['coin3d.js', 'text/javascript'], ['fx.js', 'text/javascript'], ['play.js', 'text/javascript'], ['icons.js', 'text/javascript'], ['burst.json', 'application/json'],
   ...['tap', 'good', 'bad', 'win', 'open', 'tick', 'reward'].map(n => [`sfx/${n}.wav`, 'audio/wav']),
   ['sfx/winter.mp3', 'audio/mpeg'], ['banner.jpg', 'image/jpeg'],
   ...Array.from({ length: 10 }, (_, i) => [`coins/zc${i}.webp`, 'image/webp']),
@@ -238,14 +241,15 @@ async function welcome(m, link) {
 💎 10 legendary ZC coins
 🎡 Free Lucky Wheel every day
 🌍 63 countries, 1 weekly champion</blockquote>
-⏳ <b>This week’s World Cup is live.</b>
+⏳ <b>This week’s World Cup is live.</b>${db.sponsor ? `\n🤝 Sponsored by <a href="${esc(db.sponsor.url)}">${esc(db.sponsor.name)}</a>` : ''}
 Which flag will be on top? 👇`;
   const reply_markup = { inline_keyboard: [
     [{ text: '🚀 PLAY NOW', web_app: { url: link } }],
     [{ text: '👥 Invite friends', url: invite }, { text: '📢 Channel', url: 'https://t.me/alterarena' }],
+    [{ text: '💼 For business', url: `https://t.me/${CONTACT}` }],
   ] };
   const msg = { chat_id: m.chat.id, parse_mode: 'HTML', reply_markup };
-  const sent = await tg('sendPhoto', { ...msg, photo: `${APP_URL}/banner.jpg?v=1`, caption: text }).catch(() => null);
+  const sent = await tg('sendPhoto', { ...msg, photo: `${APP_URL}/banner.jpg?v=2`, caption: text }).catch(() => null);
   // Rasm yuborilmasa ham xabar yetib borsin
   if (!sent?.ok) await tg('sendMessage', { ...msg, text });
 }
@@ -274,7 +278,7 @@ const server = http.createServer(async (req, res) => {
         await chat(update).catch(e => console.error('Chat:', e.message));
         return send(res, 200, {});
       }
-      if (await shop.update(update)) return send(res, 200, {});
+      if (await shop.update(update) || await business.update(update)) return send(res, 200, {});
       const m = update.message;
       const ref = m?.text?.match(/^\/start ref_(\d+)$/)?.[1];
       const link = ref ? `${APP_URL}?ref=${ref}` : APP_URL;
@@ -400,6 +404,6 @@ server.listen(PORT, async () => {
     await tg('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Play', web_app: { url: APP_URL } } });
     await tg('setMyDescription', { description: '🏆 Fight for your country!\n\n🎮 7 quick games\n🪙 Tap and collect legendary ZC coins\n🌍 A new World Cup every week\n\nPress Start 👇' });
     await tg('setMyShortDescription', { short_description: '7 games. Your country. A new cup weekly' });
-    await tg('setMyCommands', { commands: [{ command: 'start', description: 'Play this week’s cup' }, { command: 'paysupport', description: 'Payment help' }] });
+    await tg('setMyCommands', { commands: [{ command: 'start', description: 'Play this week’s cup' }, { command: 'business', description: 'Promote your channel or brand' }, { command: 'paysupport', description: 'Payment help' }] });
   } catch (e) { console.error('Telegram:', e.message); }
 });

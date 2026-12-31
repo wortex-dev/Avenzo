@@ -60,6 +60,9 @@ GAMES.forEach(g => {
 
 function render(s) {
   me = s; window.tcState = s;
+  $('bizcontact').textContent = `Contact @${s.contact}`;
+  $('sponsor').hidden = !s.sponsor;
+  if (s.sponsor) { $('sponsor').textContent = `This week’s sponsor: ${s.sponsor.name}`; $('sponsor').onclick = () => { try { tg.openLink(s.sponsor.url); } catch { open(s.sponsor.url); } }; }
   if (s.season) {
     $('cupname').textContent = `Week ${s.season.n} Cup ends in`;
     $('champ').hidden = !s.champ;
@@ -135,6 +138,9 @@ $('spin').onclick = async () => {
   } catch (e) { fail(e); }
   finally { spinning = false; $('spin').disabled = !me.spins; }
 };
+for (const b of document.querySelectorAll('.bizcard')) b.onclick = () => { view('business'); window.scrollTo(0, 0); };
+$('bizback').onclick = () => go('home');
+$('bizcontact').onclick = () => { const url = `https://t.me/${me.contact}`; try { tg.openTelegramLink(url); } catch { open(url); } };
 $('gowheel').onclick = () => { view('wheel'); render(me); };
 $('wheelback').onclick = () => go('home');
 $('chatplay').onclick = () => {

@@ -1,7 +1,14 @@
 /* Tencoin: faqat transform va opacity harakatlanadi */
 .coin3d{position:relative;aspect-ratio:1;pointer-events:none}
 .coin3d img{display:block;width:100%;height:100%;border-radius:50%}
-.coin3d.big img,.tc-preview .coin3d img,.tc-hero .coin3d img{filter:drop-shadow(0 14px 14px #000a) drop-shadow(0 0 18px color-mix(in srgb,var(--glow-c) 55%,transparent))}
+.tc-hero .coin3d img{filter:drop-shadow(0 8px 10px #000a) drop-shadow(0 0 14px color-mix(in srgb,var(--glow-c) 55%,transparent))}
+.coin3d.big::before,.coin3d.turn::before{content:"";position:absolute;inset:-14%;border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--glow-c) 45%,transparent) 62%,#0000)}
+.coin3d img{position:relative}
+.coin-gl{position:absolute;left:-7.5%;top:-7.5%;width:115%;height:115%}
+.coin3d.gl img,.coin3d.gl .shine{visibility:hidden}
+.coin3d.turn{pointer-events:auto;touch-action:none;cursor:grab}
+.tc-preview{flex-direction:column;align-items:center;gap:14px}.tc-preview>small{color:var(--mist);font-size:11px}
+.tc-powers{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}.tc-powers span{padding:5px 10px;border-radius:99px;background:#ffffff14;border:1px solid var(--line2);font-size:12px;font-weight:700;color:var(--gold2)}
 .coin3d .shine{position:absolute;inset:0;background:linear-gradient(115deg,#0000 40%,#ffffffb0 50%,#0000 60%) no-repeat;background-size:260% 100%;background-position:130% 0;-webkit-mask-size:100% 100%;mask-size:100% 100%;mix-blend-mode:overlay;animation:tc-shine 3.8s ease-in-out infinite}
 @keyframes tc-shine{0%,55%{background-position:130% 0}90%,100%{background-position:-30% 0}}
 
@@ -45,7 +52,7 @@
 .tc-days{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .tc-days span{display:flex;flex-direction:column;align-items:center;padding:9px 2px;border-radius:14px;border:1px solid var(--line);background:var(--panel)}.tc-days small{font-size:10px;color:var(--mist)}.tc-days b{font-size:13px}
 .tc-days .got{background:#064e3b;border-color:var(--ok)}.tc-days .now{border-color:#7c3aed;box-shadow:var(--glow)}
-.tc-preview{display:flex;justify-content:center;padding:6px 0}.tc-preview .coin3d{width:min(180px,46vw)}
+.tc-preview{display:flex;justify-content:center;padding:6px 0}.tc-preview .coin3d{width:min(200px,52vw)}
 .tc-info{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}.tc-info small{color:var(--mist);font-size:12px}
 .tc-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
 .tc-grid button{min-width:0;padding:6px 3px;border-radius:14px;border:1px solid var(--line);background:var(--panel);font-size:10px}.tc-grid button[aria-pressed=true]{border-color:#7c3aed;background:#1e1b3a}.tc-grid button:not(.owned) .coin3d{opacity:.92}

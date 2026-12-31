@@ -51,7 +51,16 @@ module.exports = ({ db, tg, addPoints, perPoint }) => {
       const today = S.day, yest = new Date(now - 864e5).toISOString().slice(0, 10);
       if (S.claimed !== today) { S.streak = S.claimed === yest ? S.streak % 7 + 1 : 1; S.claimed = today; reward(C.STREAK[S.streak - 1]); }
     } else if (b.op === 'open') {
-      if (b.key === 'share' || b.key === 'partner') S.once[b.key + 'At'] ||= now;
+      if (b.key === 'share' || b.key === 'partner' || (db.tasks || []).some(t => 'sp' + t.id === b.key)) S.once[b.key + 'At'] ||= now;
+    } else if (b.op === 'sptask') {
+      // Reklama beruvchi vazifasi: kanal bo'lsa obuna tekshiriladi, limit tugasa yopiladi
+      const t = (db.tasks || []).find(t => t.id === b.key);
+      if (!t || S.once['sp' + t.id] || t.done >= t.max) error = 'This task is closed';
+      else if (t.channel) {
+        const r = await tg('getChatMember', { chat_id: t.channel, user_id: Number(id) }).catch(() => null);
+        if (!['member', 'administrator', 'creator'].includes(r?.result?.status)) error = r?.ok ? 'Join first, then tap Check' : 'Check is not ready yet. Try later';
+      } else if (!(now - S.once['sp' + t.id + 'At'] > 5000)) error = 'Open it first, then claim';
+      if (!error && t && !S.once['sp' + t.id] && t.done < t.max) { S.once['sp' + t.id] = 1; t.done++; reward(t.reward); }
     } else if (b.op === 'task') {
       const once = (key, amount) => { if (!S.once[key]) { S.once[key] = 1; reward(amount); } };
       const daily = (key, ok, amount) => { if (ok && !S.done[key]) { S.done[key] = 1; reward(amount); } else error = 'Not finished yet'; };
@@ -77,13 +86,17 @@ module.exports = ({ db, tg, addPoints, perPoint }) => {
         addPoints(u, points);
       }
     }
-    return { tc: S, now, offline: away.away > 60 ? away.got : 0, error };
+    const sponsors = (db.tasks || []).filter(t => t.done < t.max || S.once['sp' + t.id])
+      .map(t => ({ id: t.id, title: t.title, url: t.url, channel: !!t.channel, reward: t.reward, done: !!S.once['sp' + t.id] }));
+    return { tc: S, now, offline: away.away > 60 ? away.got : 0, error, sponsors };
   }
 
   // Reklama yoki xarid mukofoti
   function grant(u, key) {
     const S = get(u);
     if (key === 'pack') { S.full += 5; S.turbo += 5; }
+    else if (key === 'tc100k') C.earn(S, 1e5);
+    else if (key === 'tc1m') C.earn(S, 1e6);
     else if (key === 'vip') S.vip = Math.max(Date.now(), S.vip || 0) + 7 * 864e5;
     else S[key]++;
   }

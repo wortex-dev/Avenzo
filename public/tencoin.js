@@ -22,6 +22,8 @@
     if (cls !== 'mini') { const shine = h('i', 'shine'); shine.style.webkitMaskImage = shine.style.maskImage = `url(${src})`; box.append(shine); }
     return box;
   }
+  // Katta tanga 3D ko'rinishda; WebGL bo'lmasa rasm qoladi
+  function live3d(box, i, mode) { queueMicrotask(() => window.Coin3D?.mount(box, i, mode, GLOW[i], TC.SKINS[i][0])); return box; }
 
   /* ---------- Holat: balans serverda, telefonda faqat ko'rsatiladi ---------- */
   const { BOOSTS, LEAGUES, STREAK } = TC;
@@ -123,10 +125,10 @@
 
     const r = live.coin.getBoundingClientRect();
     const x = Math.max(-1, Math.min(1, (e.clientX - r.left) / r.width * 2 - 1)), y = Math.max(-1, Math.min(1, (e.clientY - r.top) / r.height * 2 - 1));
-    if (!calm) live.tilt.animate([
-      { transform: `perspective(800px) rotateX(${-y * 20}deg) rotateY(${x * 20}deg) scale(.95)` },
-      { transform: 'perspective(800px) rotateX(0) rotateY(0) scale(1)' },
-    ], { duration: 220, easing: 'cubic-bezier(.22,1,.36,1)' });
+    if (!calm) {
+      window.Coin3D?.kick(x, y);
+      live.tilt.animate([{ transform: 'scale(.95)' }, { transform: 'scale(1)' }], { duration: 180, easing: 'ease-out' });
+    }
     const f = floats[floatAt++ % floats.length];
     f.textContent = '+' + fmt(got); f.className = 'tc-float' + (crit ? ' crit' : '') + (S.skin >= 8 ? ' rainbow' : '');
     f.style.left = e.clientX + 'px'; f.style.top = e.clientY + 'px'; f.style.color = crit ? '' : GLOW[S.skin];
@@ -170,7 +172,7 @@
 
   const VIEWS = {
     tap() {
-      const tilt = coinBox(S.skin, 'big'), burst = h('i', 'tc-burst');
+      const tilt = live3d(coinBox(S.skin, 'big'), S.skin, 'tap'), burst = h('i', 'tc-burst');
       burst.style.borderColor = GLOW[S.skin];
       const c = h('div', 'tc-coin', burst, tilt);
       c.onpointerdown = hit;
@@ -204,7 +206,12 @@
       // Kanal va hamkor bot: avval ochiladi, keyin tekshiriladi
       const channel = h('div', 'tc-two', act('Join', () => openLink('https://t.me/alterarena')), act('Check', () => act2('task', { key: 'channel' })));
       const partner = S.once.partnerAt ? claimBtn('partner') : act('Open', async () => { openLink('https://t.me/alterarenabot'); await act2('open', { key: 'partner' }); });
-      return [title('Partner tasks'),
+      const sponsors = (info.sponsors || []).map(t => {
+        const open = btn('claim', async () => { openLink(t.url); await act2('open', { key: 'sp' + t.id }); }, 'Open');
+        const check = btn('claim', () => act2('sptask', { key: t.id }), t.channel ? 'Check' : 'Claim');
+        return task('sp' + t.id, t.channel ? 'send' : 'rocket', t.title, 'Sponsored', t.reward, t.done, h('div', 'tc-two', open, check));
+      });
+      return [...(sponsors.length ? [title('Sponsored'), ...sponsors] : []), title('Partner tasks'),
         task('channel', 'send', 'Join Alter Arena channel', '@alterarena', 5000, S.once.channel, channel),
         task('partner', 'rocket', 'Try Alter Arena bot', '@alterarenabot', 3000, S.once.partner, partner),
         title('Daily streak'), days, claim,
@@ -245,15 +252,19 @@
         row('gold', fmt(S.given), 'Tencoin you have added', h('span'))];
     },
     skins() {
+      const powers = i => {
+        const [, , tap, rg, en, crit] = TC.SKINS[i];
+        return i ? [`+${tap} per tap`, `+${Math.round(rg * 100)}% recharge`, `+${fmt(en)} energy`, ...(crit ? [`${crit}% x10 hit`] : [])] : ['Your first coin'];
+      };
       let at = S.skin;
       const stage = h('div', 'tc-preview'), info = h('div', 'tc-info'), grid = h('div', 'tc-grid');
       const pick = i => {
         at = i;
-        const [name, price, tap, rg] = TC.SKINS[i], mine = S.owned.includes(i);
-        stage.replaceChildren(coinBox(i, 'spin'));
+        const [name, price] = TC.SKINS[i], mine = S.owned.includes(i);
+        stage.replaceChildren(live3d(coinBox(i, 'turn'), i, 'turn'), h('small', '', 'Swipe the coin to turn it around'));
         const b = btn('btn main', async () => { hap('heavy'); if (await send('skin', { i })) { head(); show('skins'); } }, S.skin === i ? 'Selected' : mine ? 'Use this coin' : `Buy for ${fmt(price)}`);
         b.disabled = S.skin === i || (!mine && S.bal < price);
-        info.replaceChildren(h('b', '', name), h('small', '', tap || rg ? `+${tap} tap power · +${Math.round(rg * 100)}% energy recharge` : 'Your first coin'), b);
+        info.replaceChildren(h('b', '', name), h('div', 'tc-powers', ...powers(i).map(p => h('span', '', p))), b);
         [...grid.children].forEach((c, k) => c.setAttribute('aria-pressed', k === at));
       };
       grid.append(...TC.SKINS.map((s, i) => btn(S.owned.includes(i) ? 'owned' : '', () => pick(i), coinBox(i, 'mini'), h('small', '', S.owned.includes(i) ? 'Owned' : short(s[1])))));
