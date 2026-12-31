@@ -1,8 +1,8 @@
 // Tencoin qoidalari: server ham, telefon ham shu bitta fayldan hisoblaydi
 (function (root) {
   // [nomi, narx, tap bonusi, energiya tiklanishi]
-  const SKINS = [['Starter Bronze', 0, 0, 0], ['Silver Lightning', 5e3, 1, 0], ['Royal Gold', 25e3, 2, .1], ['Emerald Nature', 1e5, 4, .1], ['Cyber Neon', 35e4, 6, .1],
-    ['Ruby Inferno', 1e6, 9, .2], ['Platinum Aurora', 3e6, 12, .2], ['Pure Diamond', 1e7, 16, .3], ['Obsidian Dragon', 35e6, 20, .4], ['Cosmic God ZC', 1e8, 25, .5]];
+  const SKINS = [['Amethyst Galaxy', 0, 0, 0], ['Sapphire Ocean', 5e3, 1, 0], ['Emerald Heart', 25e3, 2, .1], ['Ruby Inferno', 1e5, 4, .1], ['Cosmic Vortex', 35e4, 6, .1],
+    ['Royal Crown', 1e6, 9, .2], ['Golden Lion', 3e6, 12, .2], ['Sky Eagle', 1e7, 16, .3], ['Pure Diamond', 35e6, 20, .4], ['Diamond God ZC', 1e8, 25, .5]];
   // [kalit, nomi, izoh, boshlang'ich daraja, boshlang'ich narx, ikonka]
   const BOOSTS = [
     ['tap', 'Multitap', '+1 Tencoin per tap', 1, 200, 'gold'], ['limit', 'Energy Limit', '+500 max energy', 1, 200, 'bolt'],

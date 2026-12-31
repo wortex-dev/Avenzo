@@ -105,9 +105,6 @@ function give(u, kind, n) {
   else if (kind === 'spins') u.spins += n;
   else if (kind === 'hints') u.hints += n;
   else if (kind === 'shield') u.shield = true;
-  else if (kind === 'spin') u.spins++;
-  else if (kind === 'boost') u.boost = true;
-  else if (kind === 'hint') u.hints += 2;
   else if (kind === 'boost') u.boost = true;
   else if (u.country) addPoints(u, n);
   dirty = true;
@@ -133,6 +130,9 @@ function reward(u) {
   if (kind === 'double') { if (u.last) addPoints(u, u.last); u.last = 0; }
   else if (kind === 'gift') { if (!u.gifted) { u.bonus += crypto.randomInt(1, 3); u.gifted = true; } }
   else if (kind === 'shield') u.shield = true;
+  else if (kind === 'spin') u.spins++;
+  else if (kind === 'boost') u.boost = true;
+  else if (kind === 'hint') u.hints += 2;
   else if (kind === 'tcfull' || kind === 'tcturbo') tc.grant(u, kind.slice(2));
   else u.bonus++;
   u.ads++; u.intent = null; dirty = true;
@@ -208,7 +208,8 @@ if (db.tcboard) {
 const STATIC = Object.fromEntries([
   ['ui.css', 'text/css'], ['tencoin.css', 'text/css'], ['tencoin.js', 'text/javascript'], ['tc-core.js', 'text/javascript'], ['fx.js', 'text/javascript'], ['play.js', 'text/javascript'], ['icons.js', 'text/javascript'], ['burst.json', 'application/json'],
   ...['tap', 'good', 'bad', 'win', 'open', 'tick', 'reward'].map(n => [`sfx/${n}.wav`, 'audio/wav']),
-  ['sfx/winter.mp3', 'audio/mpeg'],
+  ['sfx/winter.mp3', 'audio/mpeg'], ['banner.jpg', 'image/jpeg'],
+  ...Array.from({ length: 10 }, (_, i) => [`coins/zc${i}.webp`, 'image/webp']),
 ].map(([f, type]) => ['/' + f, { type, data: fs.readFileSync(path.join(__dirname, 'public', f)) }]));
 
 // Matnli fayllar siqib yuboriladi: telefonda tezroq ochiladi
@@ -216,13 +217,37 @@ const PAGE = fs.readFileSync(path.join(__dirname, 'public/index.html'));
 const packed = new Map();
 function sendFile(req, res, type, data, cache) {
   const headers = { 'content-type': type, 'cache-control': cache, vary: 'accept-encoding' };
-  if (!type.startsWith('audio') && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) {
+  if (!/^(audio|image)/.test(type) && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) {
     headers['content-encoding'] = 'gzip';
     if (!packed.has(data)) packed.set(data, zlib.gzipSync(data));
     data = packed.get(data);
   }
   res.writeHead(200, headers);
   res.end(data);
+}
+
+// Kirish xabari: rasm, qisqa matn va tugmalar
+const esc = t => String(t || '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+async function welcome(m, link) {
+  const invite = `https://t.me/share/url?url=${encodeURIComponent(`https://t.me/${botName}?start=ref_${m.from?.id || m.chat.id}`)}&text=${encodeURIComponent('Join my country in Avenzo Battleworld! 🏆')}`;
+  const text = `🏆 <b>AVENZO BATTLEWORLD</b>
+<i>Hey ${esc(m.from?.first_name) || 'champion'}, your country needs you!</i>
+
+<blockquote>🎮 7 quick games
+🪙 Tap and collect Tencoin
+💎 10 legendary ZC coins
+🎡 Free Lucky Wheel every day
+🌍 63 countries, 1 weekly champion</blockquote>
+⏳ <b>This week’s World Cup is live.</b>
+Which flag will be on top? 👇`;
+  const reply_markup = { inline_keyboard: [
+    [{ text: '🚀 PLAY NOW', web_app: { url: link } }],
+    [{ text: '👥 Invite friends', url: invite }, { text: '📢 Channel', url: 'https://t.me/alterarena' }],
+  ] };
+  const msg = { chat_id: m.chat.id, parse_mode: 'HTML', reply_markup };
+  const sent = await tg('sendPhoto', { ...msg, photo: `${APP_URL}/banner.jpg?v=1`, caption: text }).catch(() => null);
+  // Rasm yuborilmasa ham xabar yetib borsin
+  if (!sent?.ok) await tg('sendMessage', { ...msg, text });
 }
 
 const server = http.createServer(async (req, res) => {
@@ -253,11 +278,7 @@ const server = http.createServer(async (req, res) => {
       const m = update.message;
       const ref = m?.text?.match(/^\/start ref_(\d+)$/)?.[1];
       const link = ref ? `${APP_URL}?ref=${ref}` : APP_URL;
-      if (m?.text?.startsWith('/start')) await tg('sendMessage', {
-        chat_id: m.chat.id, parse_mode: 'HTML',
-        text: '◆ <b>Avenzo Battleworld</b>\n\n7 games. One country. A new world cup every week. Lift your flag to the top.',
-        reply_markup: { inline_keyboard: [[{ text: 'Play for my country', web_app: { url: link } }]] },
-      });
+      if (m?.text?.startsWith('/start')) await welcome(m, link);
       return send(res, 200, {});
     }
 
@@ -327,9 +348,10 @@ const server = http.createServer(async (req, res) => {
         if (!u.country || state(u, id).left < 1) return send(res, 400, { error: 'No plays left today' });
         const game = games[kind];
         const { secret, data } = game.create();
-        u.used++; u.last = 0; u.boost = false;
+        u.used++; u.last = 0;
         if (!u.kinds.includes(kind)) u.kinds.push(kind);
         u.game = { kind, start: Date.now(), mult: (finalHour() ? 2 : 1) * (u.boost ? 2 : 1), ...secret };
+        u.boost = false;
         if (kind === 'catch') { u.game.shield = !!u.shield; u.shield = false; data.shield = u.game.shield; }
         dirty = true;
         return send(res, 200, { game: kind, ...data });
@@ -376,7 +398,7 @@ server.listen(PORT, async () => {
     await checkBot();
     console.log(await tg('setWebhook', { url: APP_URL + '/webhook', secret_token: HOOK_SECRET, allowed_updates: ['message', 'inline_query', 'callback_query', 'pre_checkout_query'] }));
     await tg('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Play', web_app: { url: APP_URL } } });
-    await tg('setMyDescription', { description: 'Weekly country cup: 7 quick games and a tap game. Score for your country and climb the world ranking.' });
+    await tg('setMyDescription', { description: '🏆 Fight for your country!\n\n🎮 7 quick games\n🪙 Tap and collect legendary ZC coins\n🌍 A new World Cup every week\n\nPress Start 👇' });
     await tg('setMyShortDescription', { short_description: '7 games. Your country. A new cup weekly' });
     await tg('setMyCommands', { commands: [{ command: 'start', description: 'Play this week’s cup' }, { command: 'paysupport', description: 'Payment help' }] });
   } catch (e) { console.error('Telegram:', e.message); }
