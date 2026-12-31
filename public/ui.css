@@ -189,3 +189,41 @@ main:has(>#nav:not([hidden]))>section{padding-bottom:90px}
 /* Shimmer skelet */
 .skel i{border-radius:20px;background:linear-gradient(100deg,#111116 30%,#1f1f29 50%,#111116 70%) 0 0/300% 100%;animation:shimmer 1.2s linear infinite}
 @keyframes shimmer{from{background-position:100% 0}to{background-position:0 0}}
+
+/* ===== Yangi yil: muz, qor va oltin ===== */
+:root{--bg:#0a0f24;--panel:#ffffff12;--panel2:#ffffff1c;--line:#ffffff30;--line2:#ffffff22;--mist:#b9c6e4;--gold:#fbbf24;--ice:#8fe9ff;--foil:linear-gradient(135deg,#ffe58f,#fbbf24 55%,#f59e0b);--glow:0 8px 22px -4px rgba(245,158,11,.55);
+--hero:linear-gradient(135deg,#d92b2b 0%,#8a2a8f 50%,#2450d8 100%);
+--cap:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='14'%3E%3Cpath d='M0 0H80V7Q73 14 66 8Q60 3 52 9Q45 14 38 8Q31 2 24 8Q17 14 10 8Q5 4 0 7Z' fill='%23f4f8ff'/%3E%3C/svg%3E");
+--ice-teeth:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='13'%3E%3Cpath d='M0 0H44L40 8L37 2L32 13L27 2L23 7L19 1L13 11L9 2L5 6Z' fill='%23eaf8ff'/%3E%3C/svg%3E")}
+body{background:radial-gradient(70% 45% at 100% 35%,#8f1d3fb0,#0000 70%),radial-gradient(75% 45% at 0 88%,#0f6b4ab0,#0000 70%),radial-gradient(90% 50% at 30% 0,#2d3f9e99,#0000 75%),var(--bg)}
+#splash{background:radial-gradient(70% 45% at 100% 30%,#8f1d3f,#0000 70%),radial-gradient(75% 45% at 0 90%,#0f6b4a,#0000 70%),radial-gradient(90% 55% at 40% 10%,#2d3f9e,#0000 75%),#0a0f24}
+/* Muzlagan tugmalar */
+.btn,.claim,.iconbtn,.promo,#exit,.pill,.opt{position:relative;box-shadow:inset 0 1px 0 #ffffff70,inset 0 -10px 18px -10px #bfeaff66}
+.btn.main,.btn.gold,#dbl,.claim,.tc-hero-text i{background:var(--foil);color:#3a2000;border-color:#fff3c0;box-shadow:inset 0 2px 0 #ffffffb0,var(--glow)}
+.btn.main .ic svg,.btn.gold .ic svg,#dbl .ic svg,.claim .ic svg{stroke:#3a2000}
+.btn.main::after,.btn.gold::after,#dbl::after{content:"";position:absolute;left:8px;right:8px;top:0;height:11px;background:var(--ice-teeth) repeat-x;pointer-events:none}
+.claim:disabled{background:#ffffff14;color:var(--mist);border-color:#0000;box-shadow:none}
+/* Qor qalpog'i */
+.tc-hero,.tile.catch,#clock,.stat.wide,#ranking>.card{position:relative}
+.tc-hero::before,.tile.catch::before,#clock::before,.stat.wide::before,#ranking>.card::before{content:"";position:absolute;left:14px;right:14px;top:-1px;height:12px;background:var(--cap) repeat-x;pointer-events:none;z-index:1}
+.tc-hero,.tile.catch,.step.p1{background:var(--hero);border-color:#ffffff55}
+.tile.catch small,.tc-hero-text span{color:#ffe9b0}
+#clock{padding:14px 10px 10px;border-radius:22px;background:var(--hero);border:1px solid #ffffff44}
+#clock>span{background:#00000030;border-color:#ffffff30}
+.stat,.tile,.reward,.quest,.promo,.step,.q{box-shadow:inset 0 1px 0 #ffffff40}
+.tile.catch,.tc-hero{box-shadow:inset 0 1px 0 #ffffff60,0 10px 26px -10px #b03a8f}
+/* Muz yaltirashi: faqat transform */
+.tile.catch,.promo.chat{overflow:hidden}
+.tile.catch::after,.promo.wheel::after{content:"";position:absolute;top:0;bottom:0;left:0;width:40%;background:linear-gradient(100deg,#0000,#e8fbff66,#0000);transform:translate3d(-150%,0,0);animation:glint 4s ease-in-out infinite;pointer-events:none}
+.promo.wheel{overflow:hidden;background:linear-gradient(135deg,#b4232f,#5b2a86)}.promo.chat{background:linear-gradient(135deg,#0f7a55,#1d4fb8)}
+@keyframes glint{0%,60%{transform:translate3d(-150%,0,0)}100%{transform:translate3d(320%,0,0)}}
+.mega{background:linear-gradient(180deg,#fff 30%,#bfeaff 60%,#fbbf24);-webkit-background-clip:text;background-clip:text}
+#nav{background:#141c3ee6}#nav button[aria-current=true]{background:#ffffff24;color:#ffe58f}
+/* Qor: ikki qatlam, GPU'da siljiydi */
+.snow{position:fixed;inset:0;z-index:40;overflow:hidden;pointer-events:none}
+.snow i{position:absolute;left:0;right:0;top:-240px;bottom:0;will-change:transform;background-size:240px 240px;animation:snowfall 14s linear infinite;
+background-image:radial-gradient(2.5px 2.5px at 20px 30px,#fff,#0000),radial-gradient(1.5px 1.5px at 90px 80px,#fff,#0000),radial-gradient(3px 3px at 160px 20px,#e6f6ff,#0000),radial-gradient(1.5px 1.5px at 210px 130px,#fff,#0000),radial-gradient(2px 2px at 60px 170px,#fff,#0000),radial-gradient(1px 1px at 130px 210px,#fff,#0000)}
+.snow i+i{animation-duration:23s;background-position:120px 90px;opacity:.5}
+@keyframes snowfall{to{transform:translate3d(0,240px,0)}}
+#shop{display:flex;flex-direction:column;gap:8px}
+.tools{gap:6px}

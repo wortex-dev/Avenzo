@@ -18,11 +18,11 @@ document.querySelectorAll('[data-i]').forEach(e => e.append(icon(e.dataset.i)));
 
 const GAMES = [
   { id: 'catch', icon: 'gift', name: 'Gift Catch', info: 'Catch gifts, dodge bombs', hint: 'Catch the gifts. Stay away from bombs.' },
-  { id: 'quiz', icon: 'brain', name: 'Brain Quiz', info: 'Logic and world', hint: '8 questions. 5 points each.' },
+  { id: 'quiz', icon: 'brain', name: 'Brain Quiz', info: 'Logic and world', hint: '8 questions. 15 points each.' },
   { id: 'math', icon: 'bolt', name: 'Math Rush', info: 'Think fast', hint: 'Right +2, wrong −1.' },
   { id: 'memory', icon: 'snow', name: 'Ice Memory', info: 'Find the pairs', hint: 'Find all 8 pairs. Faster means more points.' },
   { id: 'lights', icon: 'bell', name: 'Light Code', info: 'Repeat the lights', hint: 'Watch the lights, then repeat them.' },
-  { id: 'emoji', icon: 'flag', name: 'Flag Master', info: 'Name the country', hint: '8 flags. 5 points each.' },
+  { id: 'emoji', icon: 'flag', name: 'Flag Master', info: 'Name the country', hint: '8 flags. 15 points each.' },
   { id: 'spot', icon: 'spot', name: 'Odd One Out', info: 'Spot it fast', hint: 'Tap the one that is different. +3, miss −1.' },
 ];
 let me, tab = 0, page = 'home', played = 0, chosen = '', playing = false, toastTimer;
@@ -77,6 +77,7 @@ function render(s) {
   $('hintad').hidden = !ads || s.hints >= 10;
   $('wallet').textContent = `${s.left} plays · ${s.spins} spins · ${s.hints} hints${s.boost ? ' · x2 ready' : ''}`;
   renderQuests(s);
+  renderShop(s);
   drawWheel(s.prizes);
   $('ad').hidden = !ads;
   $('gift').hidden = !ads || s.gifted;
@@ -133,8 +134,7 @@ $('chatplay').onclick = () => {
 };
 
 function renderRanking(s) {
-  const rows = tab === 2 ? s.players.map(([n, c, p, mine]) => ({ c, p, mine, label: n }))
-    : (tab === 3 ? s.coins : tab ? s.total : s.board).map(([c, p]) => ({ c, p, mine: c === s.country, label: names.of(c) }));
+  const rows = s.board.map(([c, p]) => ({ c, p, mine: c === s.country, label: names.of(c) }));
   const top = rows[0]?.p || 1;
   // Shohsupa: 2 - 1 - 3
   $('podium').replaceChildren(...[1, 0, 2].map(i => {
@@ -146,9 +146,8 @@ function renderRanking(s) {
   const at = rows.findIndex(r => r.mine);
   const mine = rows[at];
   $('chase').textContent = mine && mine.p && at === 0 ? 'You are leading. Defend the crown!'
-    : mine && mine.p ? `${(rows[at - 1].p - mine.p + 1).toLocaleString("en-US")} ${tab === 3 ? "Tencoin" : "points"} to pass ${rows[at - 1].label}`
-    : tab === 2 ? (s.myRank ? `You are #${s.myRank} of ${s.online} players` : 'Play once to enter the race')
-    : tab === 3 ? `Send Tencoin to lift ${names.of(s.country)}` : `Score the first points for ${names.of(s.country)}!`;
+    : mine && mine.p ? `${(rows[at - 1].p - mine.p + 1).toLocaleString('en-US')} points to pass ${rows[at - 1].label}`
+    : `Score the first points for ${names.of(s.country)}!`;
   $('podium').hidden = !top || !rows[0]?.p;
   const from = $('podium').hidden ? 0 : 3;
   $('board').replaceChildren(...rows.slice(from).map((r, i) => {
@@ -406,6 +405,7 @@ async function watch(kind, done) {
   btns.forEach(b => b.disabled = true);
   try {
     const before = (await api('intent', { kind })).ads;
+    FX.hush(true);
     await window.Adsgram.init({ blockId: me.blockId }).show();
     toast('Adding your reward…');
     for (let i = 0; i < 6; i++) {
@@ -415,7 +415,7 @@ async function watch(kind, done) {
     }
     toast('Reward is delayed. Reopen the game in a minute.');
   } catch { toast('No ad available right now. Try later.'); }
-  finally { btns.forEach(b => b.disabled = false); }
+  finally { FX.hush(false); btns.forEach(b => b.disabled = false); }
 }
 function leave() {
   if (!playing) return;
@@ -428,6 +428,21 @@ $('search').oninput = () => {
   const q = $('search').value.trim().toLowerCase();
   for (const b of $('flags').children) b.hidden = !b.textContent.toLowerCase().includes(q);
 };
+$('music').onclick = () => FX.toggleMusic();
+function renderShop(s) {
+  $('shop').replaceChildren(...s.shop.map(([id, name, info, price]) => {
+    const b = el('button', 'claim', `${price} ★`);
+    b.onclick = async () => {
+      b.disabled = true;
+      try {
+        const { link } = await api('buy', { item: id });
+        tg.openInvoice(link, status => { if (status === 'paid') { sfx('reward'); toast('Thank you! Adding your item…'); setTimeout(() => api('me').then(render).catch(() => {}), 2500); } });
+      } catch (e) { fail(e); }
+      b.disabled = false;
+    };
+    return el('div', 'quest shopitem', el('div', '', el('b', '', name), el('small', '', info)), b);
+  }));
+}
 $('rankcard').onclick = () => go('ranking');
 $('ad').onclick = () => watch('play', 'You got +1 play');
 $('gift').onclick = () => watch('gift', 'Gift opened: extra plays added');
@@ -446,10 +461,7 @@ for (const b of $('nav').children) b.onclick = () => {
   const swap = () => go(b.dataset.go);
   document.startViewTransition && !calm ? document.startViewTransition(swap) : swap();
   api('me').then(render).catch(() => {}); };
-[0, 1, 2, 3].forEach(n => $('t' + n).onclick = () => {
-  tab = n; [0, 1, 2, 3].forEach(k => $('t' + k).setAttribute('aria-selected', k === n));
-  renderRanking(me); $('scroll').scrollTop = 0;
-});
+
 $('join').onclick = () => api('country', { country: chosen, ref }).then(s => go('home', s)).catch(fail);
 
 // Yangi yilgacha sanoq

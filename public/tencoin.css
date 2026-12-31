@@ -79,3 +79,7 @@ button:active{transform:scale(.95)}
 .coin3d.big .twinkle,.coin3d.spin .twinkle{animation:tc-twinkle 1.8s ease-in-out infinite}
 @keyframes tc-twinkle{50%{opacity:.15}}
 .tc-nav button{font-size:8.5px}.tc-two{display:flex;gap:6px}.tc-two .claim{min-width:0}
+
+/* Yangi yil ranglari */
+#tc{background:radial-gradient(70% 45% at 100% 40%,#8f1d3f99,#0000 70%),radial-gradient(75% 45% at 0 90%,#0f6b4a99,#0000 70%),radial-gradient(90% 50% at 40% 0,#2d3f9ecc,#0000 75%),#0a0f24}
+.tc-nav{background:#141c3e}.tc-card{background:#161d42;border-color:#ffffff44}

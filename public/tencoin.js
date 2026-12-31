@@ -73,7 +73,7 @@
 
   /* ---------- Holat: balans serverda, telefonda faqat ko'rsatiladi ---------- */
   const { BOOSTS, LEAGUES, STREAK } = TC;
-  let S = TC.fresh(Date.now()), ready = false, skew = 0, pending = 0, info = { invites: 0, today: 0, coins: [], country: '' };
+  let S = TC.fresh(Date.now()), ready = false, skew = 0, pending = 0, info = { invites: 0, today: 0, board: [], country: '' };
   let muted = false;
   try { muted = localStorage.getItem('tcmute') === '1'; } catch {}
   const now = () => Date.now() + skew;
@@ -190,7 +190,8 @@
     live.bar.style.transform = `scaleX(${Math.min(1, S.energy / limit())})`;
     live.energy.textContent = `${fmt(S.energy)} / ${fmt(limit())}`;
     const fast = now() - S.last < 2500, m = fast ? TC.comboMult(S) : 1, left = Math.ceil((S.turboEnd - now()) / 1000);
-    live.note.textContent = left > 0 ? `TURBO x5 · ${left}s` : m > 1 ? `COMBO x${m}` : `+${fmt(power())} per tap`;
+    const vip = now() < (S.vip || 0) ? 2 : 1;
+    live.note.textContent = left > 0 ? `TURBO x5 · ${left}s` : m > 1 ? `COMBO x${m}` : `+${fmt(power() * vip)} per tap${vip > 1 ? ' · VIP' : ''}`;
     live.combo.style.transform = `scaleX(${S.lv.combo && fast ? Math.min(1, S.combo / (S.lv.combo >= 10 ? 100 : S.lv.combo >= 5 ? 50 : 20)) : 0})`;
   }
   function flyRocket() {
@@ -277,20 +278,19 @@
         row('send', 'Joined today', `${n} friends`, act(n > done ? 'Claim ' + short((n - done) * 2500) : 'Claim', () => act2('fren'), n <= done))];
     },
     country() {
-      const code = info.country, mine = (info.coins || []).find(c => c[0] === code)?.[1] || 0;
-      const rank = (info.coins || []).findIndex(c => c[0] === code) + 1;
+      const code = info.country, board = info.board || [];
+      const total = board.find(c => c[0] === code)?.[1] || 0, rank = board.findIndex(c => c[0] === code) + 1;
       const name = code ? new Intl.DisplayNames(['en'], { type: 'region' }).of(code) : 'your country';
+      const points = Math.floor(S.bal / 10);
       const give = btn('btn main', () => {
-        const text = `Send all ${fmt(S.bal)} Tencoin to ${name}? You cannot take it back.`;
+        const text = `Turn ${fmt(points * 10)} Tencoin into ${fmt(points)} points for ${name}? You cannot take it back.`;
         const yes = () => { hap('heavy'); act2('donate'); };
         try { tg.showConfirm(text, ok => ok && yes()); } catch { if (confirm(text)) yes(); }
-      }, `Add ${fmt(S.bal)} to ${name}`);
-      give.disabled = !code || S.bal < 100;
-      return [h('h2', 'big center', `Power up ${name}`), h('p', 'sub', 'Your Tencoin lifts your country in the Tencoin ranking'), give,
-        row('cup', mine ? `#${rank} with ${fmt(mine)}` : 'No Tencoin yet', 'Country total', h('span')),
-        row('gold', fmt(S.given), 'You have added', h('span')),
-        title('Top countries'),
-        ...(info.coins || []).filter(c => c[1] > 0).slice(0, 10).map(([c, v], i) => row('flag', `${i + 1}. ${new Intl.DisplayNames(['en'], { type: 'region' }).of(c)}`, fmt(v) + ' Tencoin', h('span'), c === code ? 'now' : ''))];
+      }, `Add ${fmt(points)} points to ${name}`);
+      give.disabled = !code || points < 10;
+      return [h('h2', 'big center', `Power up ${name}`), h('p', 'sub', '10 Tencoin = 1 point in the world ranking'), give,
+        row('cup', total ? `#${rank} with ${fmt(total)} points` : 'No points yet', 'World ranking', h('span')),
+        row('gold', fmt(S.given), 'Tencoin you have added', h('span'))];
     },
     skins() {
       let at = S.skin;

@@ -10,11 +10,12 @@ if (!BOT_TOKEN || !REWARD_SECRET) throw new Error('BOT_TOKEN va REWARD_SECRET ke
 const FREE_PLAYS = 5, GAME_MS = 30000, STEP_MS = 600, LIFE_MS = 900, MAX_ADS = 20, MAX_INVITES = 5;
 const COUNTRIES = 'UZ KZ KG TJ TM RU UA BY TR AZ AM GE IR IQ SA AE EG MA DZ NG KE ET ZA IN PK BD ID MY PH VN TH CN JP KR US CA MX BR AR CO PE VE CL GB DE FR IT ES PT NL PL RO CZ SE NO FI CH AT GR IL AF MN AU'.split(' ');
 // Omad g'ildiragi: [turi, miqdor, og'irlik]
-const PRIZES = [['points', 10, 22], ['plays', 1, 20], ['hints', 2, 14], ['points', 25, 14], ['shield', 1, 10], ['boost', 1, 9], ['plays', 2, 7], ['points', 50, 4]];
+const POINTS_X = 3, TC_PER_POINT = 10;
+const PRIZES = [['points', 30, 22], ['plays', 1, 20], ['hints', 2, 14], ['points', 75, 14], ['shield', 1, 10], ['boost', 1, 9], ['plays', 2, 7], ['points', 150, 4]];
 // Kunlik vazifalar: [id, matn, maqsad, sovg'a turi, miqdor]
 const QUESTS = [
   ['variety', 'Play 3 different games', 3, 'plays', 1],
-  ['score', 'Score 60 points today', 60, 'spins', 1],
+  ['score', 'Score 180 game points today', 180, 'spins', 1],
   ['wheel', 'Spin the lucky wheel', 1, 'hints', 2],
   ['chat', 'Answer 3 times in a chat game', 3, 'plays', 2],
 ];
@@ -41,16 +42,17 @@ function getUser(id) {
   const day = today();
   if (db.day !== day) { db.day = day; db.scores = {}; dirty = true; }
   const u = db.users[id] ||= { country: '', day, best: 0, streak: 0 };
-  if (u.day !== day) Object.assign(u, { day, used: 0, bonus: 0, today: 0, ads: 0, invites: 0, kinds: [], chat: 0, spun: 0, claimed: [], gifted: false, last: 0, game: null, intent: null });
-  for (const k of ['used', 'bonus', 'today', 'ads', 'invites', 'last', 'spins', 'chat', 'spun', 'hints']) u[k] ||= 0;
+  if (u.day !== day) Object.assign(u, { day, used: 0, bonus: 0, today: 0, gamePts: 0, ads: 0, invites: 0, kinds: [], chat: 0, spun: 0, claimed: [], gifted: false, last: 0, game: null, intent: null });
+  for (const k of ['used', 'bonus', 'today', 'gamePts', 'ads', 'invites', 'last', 'spins', 'chat', 'spun', 'hints']) u[k] ||= 0;
   u.kinds ||= []; u.claimed ||= [];
   // Har kuni 1 ta bepul aylantirish
   if (u.spinDay !== day) { u.spinDay = day; u.spins++; dirty = true; }
   if (u.lastPlay !== day && u.lastPlay !== yesterday()) u.streak = 0;
   return u;
 }
-function addPoints(u, pts) {
+function addPoints(u, pts, donated) {
   u.today += pts;
+  if (!donated) u.gamePts += pts;
   db.scores[u.country] = (db.scores[u.country] || 0) + pts;
   db.total ||= {};
   db.total[u.country] = (db.total[u.country] || 0) + pts;
@@ -77,7 +79,7 @@ function ranking(u) {
   const all = Object.values(db.users).filter(x => x.day === db.day && x.today > 0).sort((a, b) => b.today - a.today);
   return { players: all.slice(0, 20).map(x => [x.name, x.country, x.today, x === u]), myRank: all.indexOf(u) + 1, online: all.length };
 }
-const progress = (u, id) => ({ variety: u.kinds.length, score: u.today, wheel: u.spun, chat: u.chat })[id];
+const progress = (u, id) => ({ variety: u.kinds.length, score: u.gamePts, wheel: u.spun, chat: u.chat })[id];
 const quests = u => QUESTS.map(([id, text, need, kind, n]) => ({ id, text, need, kind, n, have: Math.min(need, progress(u, id)), claimed: u.claimed.includes(id) }));
 function give(u, kind, n) {
   if (kind === 'plays') u.bonus += n;
@@ -97,10 +99,9 @@ const state = (u, id) => ({
   uid: id, country: u.country, best: u.best, streak: u.streak,
   left: Math.max(0, FREE_PLAYS + (u.streak >= 3 ? 1 : 0) + u.bonus - u.used),
   ads: u.ads, adsLeft: MAX_ADS - u.ads, gifted: !!u.gifted, last: u.last, shield: !!u.shield, finalHour: finalHour(),
-  board: full(db.scores),
-  total: full(db.total || {}),
-  coins: full(db.tcboard || {}),
-  today: u.today,
+  board: full(db.total || {}),
+  shop: shop.items, gameX: POINTS_X,
+  today: u.gamePts,
   ...ranking(u),
   invites: u.invites, spins: u.spins, hints: u.hints, boost: !!u.boost, quests: quests(u), prizes: PRIZES.map(p => [p[0], p[1]]), inline,
   countries: COUNTRIES, blockId: ADSGRAM_BLOCK_ID, intId: ADSGRAM_INT_ID, bot: botName,
@@ -175,12 +176,20 @@ async function checkBot() {
   catch (e) { console.error('Telegram:', e.message); }
 }
 
-const tc = require('./tc')({ db, tg });
+const tc = require('./tc')({ db, tg, addPoints: (u, pts) => addPoints(u, pts, true), perPoint: TC_PER_POINT });
+const shop = require('./shop')({ db, tg, getUser, grantTc: tc.grant, save: now => { dirty = true; if (now) save(); }, support: process.env.SUPPORT || '@alterarena' });
+// Oldin alohida turgan Tencoin reytingi umumiy reytingga qo'shiladi
+if (db.tcboard) {
+  db.total ||= {};
+  for (const [c, v] of Object.entries(db.tcboard)) db.total[c] = (db.total[c] || 0) + Math.floor(v / TC_PER_POINT);
+  delete db.tcboard; dirty = true;
+}
 
 // Faqat ro'yxatdagi statik fayllar beriladi
 const STATIC = Object.fromEntries([
   ['ui.css', 'text/css'], ['tencoin.css', 'text/css'], ['tencoin.js', 'text/javascript'], ['tc-core.js', 'text/javascript'], ['fx.js', 'text/javascript'], ['play.js', 'text/javascript'], ['icons.js', 'text/javascript'], ['burst.json', 'application/json'],
   ...['tap', 'good', 'bad', 'win', 'open', 'tick', 'reward'].map(n => [`sfx/${n}.wav`, 'audio/wav']),
+  ['sfx/winter.mp3', 'audio/mpeg'],
 ].map(([f, type]) => ['/' + f, { type, data: fs.readFileSync(path.join(__dirname, 'public', f)) }]));
 
 // Matnli fayllar siqib yuboriladi: telefonda tezroq ochiladi
@@ -221,6 +230,7 @@ const server = http.createServer(async (req, res) => {
         await chat(update).catch(e => console.error('Chat:', e.message));
         return send(res, 200, {});
       }
+      if (await shop.update(update)) return send(res, 200, {});
       const m = update.message;
       const ref = m?.text?.match(/^\/start ref_(\d+)$/)?.[1];
       const link = ref ? `${APP_URL}?ref=${ref}` : APP_URL;
@@ -256,7 +266,11 @@ const server = http.createServer(async (req, res) => {
       if (url.pathname === '/api/tc') {
         const out = await tc.handle(u, id, b);
         dirty = true;
-        return send(res, 200, { ...out, coins: full(db.tcboard || {}), country: u.country, invites: u.invites, today: u.today });
+        return send(res, 200, { ...out, board: full(db.total || {}), country: u.country, invites: u.invites, today: u.gamePts });
+      }
+      if (url.pathname === '/api/buy') {
+        const link = await shop.invoice(id, b.item);
+        return link ? send(res, 200, { link }) : send(res, 400, { error: 'Purchase is not available right now' });
       }
       if (url.pathname === '/api/intent') {
         const ok = u.ads < MAX_ADS && ({ play: true, double: u.last > 0, gift: !u.gifted, shield: !u.shield, spin: true, boost: !u.boost, hint: u.hints < 10, tcfull: true, tcturbo: true })[b.kind];
@@ -320,7 +334,7 @@ const server = http.createServer(async (req, res) => {
         const rule = g && games[g.kind || 'catch'];
         const age = g ? Date.now() - g.start : 0;
         if (!rule || age < rule.min || age > rule.time + 30000) return send(res, 400, { error: 'Invalid game' });
-        const pts = rule.score(g, b.data ?? b.taps) * g.mult;
+        const pts = rule.score(g, b.data ?? b.taps) * g.mult * POINTS_X;
         u.game = null; u.best = Math.max(u.best, pts); u.last = pts; dirty = true;
         if (u.lastPlay !== today()) { u.streak++; u.lastPlay = today(); }
         addPoints(u, pts);
@@ -339,10 +353,10 @@ server.listen(PORT, async () => {
   if (!APP_URL) return;
   try {
     await checkBot();
-    console.log(await tg('setWebhook', { url: APP_URL + '/webhook', secret_token: HOOK_SECRET, allowed_updates: ['message', 'inline_query', 'callback_query'] }));
+    console.log(await tg('setWebhook', { url: APP_URL + '/webhook', secret_token: HOOK_SECRET, allowed_updates: ['message', 'inline_query', 'callback_query', 'pre_checkout_query'] }));
     await tg('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Play', web_app: { url: APP_URL } } });
     await tg('setMyDescription', { description: 'New Year Cup: 7 quick games, score for your country and climb the world ranking.' });
     await tg('setMyShortDescription', { short_description: '7 games. Your country. New Year Cup' });
-    await tg('setMyCommands', { commands: [{ command: 'start', description: 'Play the New Year Cup' }] });
+    await tg('setMyCommands', { commands: [{ command: 'start', description: 'Play the New Year Cup' }, { command: 'paysupport', description: 'Payment help' }] });
   } catch (e) { console.error('Telegram:', e.message); }
 });

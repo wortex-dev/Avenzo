@@ -6,7 +6,7 @@ const CHANNEL = '@alterarena';
 const TAPS_PER_SEC = 14, BURST = 45, IMPORT_CAP = 100000;
 const IMPORT_UNTIL = Date.parse('2027-01-03');
 
-module.exports = ({ db, tg }) => {
+module.exports = ({ db, tg, addPoints, perPoint }) => {
   const get = (u, old) => {
     const now = Date.now();
     if (!u.tc) {
@@ -56,7 +56,7 @@ module.exports = ({ db, tg }) => {
       const once = (key, amount) => { if (!S.once[key]) { S.once[key] = 1; reward(amount); } };
       const daily = (key, ok, amount) => { if (ok && !S.done[key]) { S.done[key] = 1; reward(amount); } else error = 'Not finished yet'; };
       if (b.key === 'taps') daily('taps', S.dayTaps >= 1000, 5000);
-      else if (b.key === 'battle') daily('battle', u.today > 0, 3000);
+      else if (b.key === 'battle') daily('battle', u.gamePts > 0, 3000);
       else if (b.key === 'share' && S.once.shareAt) once('share', 2000);
       else if (b.key === 'partner' && now - S.once.partnerAt > 5000) once('partner', 3000);
       else if (b.key === 'channel' && !S.once.channel) {
@@ -69,17 +69,23 @@ module.exports = ({ db, tg }) => {
       const fresh = (u.invites || 0) - (S.done.fren || 0);
       if (fresh > 0) { S.done.fren = u.invites; reward(fresh * 2500); }
     } else if (b.op === 'donate') {
-      const amount = Math.floor(S.bal);
+      const points = Math.floor(S.bal / perPoint), amount = points * perPoint;
       if (!u.country) error = 'Pick your country first';
       else if (amount < 100) error = 'You need at least 100 Tencoin';
       else {
         S.bal -= amount; S.given += amount;
-        db.tcboard ||= {};
-        db.tcboard[u.country] = (db.tcboard[u.country] || 0) + amount;
+        addPoints(u, points);
       }
     }
     return { tc: S, now, offline: away.away > 60 ? away.got : 0, error };
   }
 
-  return { handle, grant: (u, key) => { get(u)[key]++; } };
+  // Reklama yoki xarid mukofoti
+  function grant(u, key) {
+    const S = get(u);
+    if (key === 'pack') { S.full += 5; S.turbo += 5; }
+    else if (key === 'vip') S.vip = Math.max(Date.now(), S.vip || 0) + 7 * 864e5;
+    else S[key]++;
+  }
+  return { handle, grant };
 };

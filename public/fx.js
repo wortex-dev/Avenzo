@@ -25,7 +25,26 @@
     $('sheet').hidden = $('veil').hidden = !open;
   }
 
+  /* ---------- Fon musiqasi ---------- */
+  let song, musicOn = true, hushed = false;
+  try { musicOn = localStorage.getItem('music') !== '0'; } catch {}
+  function playSong() {
+    $('music').replaceChildren(icon(musicOn ? 'music' : 'musicoff'));
+    if (!song) return;
+    if (musicOn && !hushed && !document.hidden) song.play().catch(() => {});
+    else song.pause();
+  }
+  // Brauzer musiqani faqat birinchi bosishdan keyin qo'yishga ruxsat beradi
+  document.addEventListener('pointerdown', () => {
+    if (!song) { song = new Audio('/sfx/winter.mp3'); song.loop = true; song.volume = .35; }
+    playSong();
+  }, { once: true });
+  document.addEventListener('visibilitychange', playSong);
+  queueMicrotask(playSong);
+
   window.FX = {
+    toggleMusic() { musicOn = !musicOn; try { localStorage.setItem('music', musicOn ? '1' : '0'); } catch {} playSong(); },
+    hush(v) { hushed = v; playSong(); },
     sfx(name) { if (!muted) sounds[name]?.play(); return !!sounds[name]; },
     get muted() { return muted; },
     overlay(close) { over = close; backButton(); },
@@ -61,7 +80,7 @@
   $('mute').addEventListener('click', () => {
     muted = !muted;
     try { localStorage.setItem('muted', muted ? '1' : '0'); } catch {}
-    muteIcon();
+    muteIcon(); playSong();
   });
   $('help').addEventListener('click', () => sheet(true));
   $('veil').addEventListener('click', () => sheet(false));

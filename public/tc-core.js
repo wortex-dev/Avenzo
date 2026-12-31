@@ -26,7 +26,7 @@
   const roll = (seed, n) => { let x = Math.imul(seed ^ n, 2654435761) >>> 0; x ^= x >>> 15; x = Math.imul(x, 2246822519) >>> 0; return (x >>> 8) / 16777216; };
 
   function newDay(S, day) {
-    if (S.day !== day) Object.assign(S, { day, full: 3, turbo: 3, dayTaps: 0, done: {} });
+    if (S.day !== day) Object.assign(S, { day, full: Math.max(3, S.full), turbo: Math.max(3, S.turbo), dayTaps: 0, done: {} });
   }
   // Vaqt o'tishi: energiya va bot. Qaytadi: bot yig'gan miqdor va necha soniya
   function tick(S, now) {
@@ -46,7 +46,7 @@
     S.last = now;
     S.energy -= price; S.taps++; S.dayTaps++;
     const crit = roll(S.seed, S.taps) < S.lv.crit * .005;
-    const got = power(S) * (turbo ? 5 : 1) * comboMult(S) * (crit ? 10 : 1);
+    const got = power(S) * (now < (S.vip || 0) ? 2 : 1) * (turbo ? 5 : 1) * comboMult(S) * (crit ? 10 : 1);
     earn(S, got);
     let chest = 0;
     if (S.lv.chest && S.taps % 500 === 0) earn(S, chest = Math.round(power(S) * S.lv.chest * (100 + roll(S.seed + 7, S.taps) * 200)));
