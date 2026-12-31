@@ -134,26 +134,26 @@ $('chatplay').onclick = () => {
 
 function renderRanking(s) {
   const rows = tab === 2 ? s.players.map(([n, c, p, mine]) => ({ c, p, mine, label: n }))
-    : (tab ? s.total : s.board).map(([c, p]) => ({ c, p, mine: c === s.country, label: names.of(c) }));
+    : (tab === 3 ? s.coins : tab ? s.total : s.board).map(([c, p]) => ({ c, p, mine: c === s.country, label: names.of(c) }));
   const top = rows[0]?.p || 1;
   // Shohsupa: 2 - 1 - 3
   $('podium').replaceChildren(...[1, 0, 2].map(i => {
     const r = rows[i]?.p ? rows[i] : null;
     return el('div', `step p${i + 1}${r?.mine ? ' mine' : ''}`,
       el('span', 'medal', icon('m' + (i + 1))), el('span', 'pf', r ? fl(r.c) : icon('star')),
-      el('span', 'pn', r ? r.label : 'Free spot'), el('b', 'num', String(r?.p ?? 0)));
+      el('span', 'pn', r ? r.label : 'Free spot'), el('b', 'num', Intl.NumberFormat('en', { notation: 'compact' }).format(r?.p ?? 0)));
   }));
   const at = rows.findIndex(r => r.mine);
   const mine = rows[at];
   $('chase').textContent = mine && mine.p && at === 0 ? 'You are leading. Defend the crown!'
-    : mine && mine.p ? `${rows[at - 1].p - mine.p + 1} points to pass ${rows[at - 1].label}`
+    : mine && mine.p ? `${(rows[at - 1].p - mine.p + 1).toLocaleString("en-US")} ${tab === 3 ? "Tencoin" : "points"} to pass ${rows[at - 1].label}`
     : tab === 2 ? (s.myRank ? `You are #${s.myRank} of ${s.online} players` : 'Play once to enter the race')
-    : `Score the first points for ${names.of(s.country)}!`;
+    : tab === 3 ? `Send Tencoin to lift ${names.of(s.country)}` : `Score the first points for ${names.of(s.country)}!`;
   $('podium').hidden = !top || !rows[0]?.p;
   const from = $('podium').hidden ? 0 : 3;
   $('board').replaceChildren(...rows.slice(from).map((r, i) => {
     const bar = el('i'); bar.style.width = Math.min(100, r.p / top * 100) + '%';
-    const value = el('b', '', String(r.p));
+    const value = el('b', '', r.p.toLocaleString('en-US'));
     return el('li', r.mine ? 'mine' : '', bar, el('span', '', String(i + from + 1)), el('span', '', fl(r.c), ' ' + r.label), value);
   }));
   if (!rows.length) $('board').append(el('li', 'empty', 'No players yet today. Take the first place.'));
@@ -446,8 +446,8 @@ for (const b of $('nav').children) b.onclick = () => {
   const swap = () => go(b.dataset.go);
   document.startViewTransition && !calm ? document.startViewTransition(swap) : swap();
   api('me').then(render).catch(() => {}); };
-[0, 1, 2].forEach(n => $('t' + n).onclick = () => {
-  tab = n; [0, 1, 2].forEach(k => $('t' + k).setAttribute('aria-selected', k === n));
+[0, 1, 2, 3].forEach(n => $('t' + n).onclick = () => {
+  tab = n; [0, 1, 2, 3].forEach(k => $('t' + k).setAttribute('aria-selected', k === n));
   renderRanking(me); $('scroll').scrollTop = 0;
 });
 $('join').onclick = () => api('country', { country: chosen, ref }).then(s => go('home', s)).catch(fail);

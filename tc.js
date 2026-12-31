@@ -1,0 +1,85 @@
+// Tencoin server tomoni: balans faqat shu yerda hisoblanadi (chiterlikka qarshi)
+const crypto = require('node:crypto');
+const C = require('./public/tc-core');
+
+const CHANNEL = '@alterarena';
+const TAPS_PER_SEC = 14, BURST = 45, IMPORT_CAP = 100000;
+const IMPORT_UNTIL = Date.parse('2027-01-03');
+
+module.exports = ({ db, tg }) => {
+  const get = (u, old) => {
+    const now = Date.now();
+    if (!u.tc) {
+      u.tc = { ...C.fresh(now), seed: crypto.randomInt(1, 2 ** 31), tokens: BURST, tk: now };
+      // Eski (telefonda saqlangan) balans bir marta, cheklangan holda ko'chiriladi
+      const bal = Math.floor(Number(old) || 0);
+      if (bal > 0 && now < IMPORT_UNTIL) u.tc.bal = u.tc.total = Math.min(IMPORT_CAP, bal);
+    }
+    C.newDay(u.tc, new Date().toISOString().slice(0, 10));
+    return u.tc;
+  };
+
+  async function handle(u, id, b) {
+    const S = get(u, b.old), now = Date.now();
+    const away = C.tick(S, now);
+    // Taplar: soniyasiga cheklangan "jeton"lar bilan
+    S.tokens = Math.min(BURST, S.tokens + (now - S.tk) / 1000 * TAPS_PER_SEC);
+    S.tk = now;
+    const n = Math.min(Math.max(0, Math.floor(Number(b.n) || 0)), Math.floor(S.tokens));
+    let done = 0;
+    for (; done < n && C.tap(S, now); done++);
+    S.tokens -= done;
+
+    const reward = v => C.earn(S, Math.round(v * C.magnet(S)));
+    let error = '';
+    if (b.op === 'buy') {
+      const boost = C.BOOSTS.find(x => x[0] === b.key);
+      if (boost && S.lv[boost[0]] < 20 && S.bal >= C.cost(S, boost)) { S.bal -= C.cost(S, boost); S.lv[boost[0]]++; }
+      else error = 'Not enough Tencoin';
+    } else if (b.op === 'skin') {
+      const i = Math.floor(Number(b.i)), skin = C.SKINS[i];
+      if (!skin) error = 'Unknown coin';
+      else if (S.owned.includes(i)) S.skin = i;
+      else if (S.bal >= skin[1]) { S.bal -= skin[1]; S.owned.push(i); S.skin = i; }
+      else error = 'Not enough Tencoin';
+    } else if (b.op === 'use' && (b.key === 'full' || b.key === 'turbo') && S[b.key] > 0) {
+      S[b.key]--;
+      if (b.key === 'full') S.energy = C.limit(S); else S.rocket = true;
+    } else if (b.op === 'rocket' && S.rocket) {
+      S.rocket = false; S.turboEnd = now + 20000;
+    } else if (b.op === 'streak') {
+      const today = S.day, yest = new Date(now - 864e5).toISOString().slice(0, 10);
+      if (S.claimed !== today) { S.streak = S.claimed === yest ? S.streak % 7 + 1 : 1; S.claimed = today; reward(C.STREAK[S.streak - 1]); }
+    } else if (b.op === 'open') {
+      if (b.key === 'share' || b.key === 'partner') S.once[b.key + 'At'] ||= now;
+    } else if (b.op === 'task') {
+      const once = (key, amount) => { if (!S.once[key]) { S.once[key] = 1; reward(amount); } };
+      const daily = (key, ok, amount) => { if (ok && !S.done[key]) { S.done[key] = 1; reward(amount); } else error = 'Not finished yet'; };
+      if (b.key === 'taps') daily('taps', S.dayTaps >= 1000, 5000);
+      else if (b.key === 'battle') daily('battle', u.today > 0, 3000);
+      else if (b.key === 'share' && S.once.shareAt) once('share', 2000);
+      else if (b.key === 'partner' && now - S.once.partnerAt > 5000) once('partner', 3000);
+      else if (b.key === 'channel' && !S.once.channel) {
+        // Obuna haqiqatan tekshiriladi: bot kanalga admin qilingan bo'lishi kerak
+        const r = await tg('getChatMember', { chat_id: CHANNEL, user_id: Number(id) }).catch(() => null);
+        if (['member', 'administrator', 'creator'].includes(r?.result?.status)) once('channel', 5000);
+        else error = r?.ok ? 'Join the channel first, then tap Check' : 'Channel check is not ready yet. Try later';
+      } else error = 'Not finished yet';
+    } else if (b.op === 'fren') {
+      const fresh = (u.invites || 0) - (S.done.fren || 0);
+      if (fresh > 0) { S.done.fren = u.invites; reward(fresh * 2500); }
+    } else if (b.op === 'donate') {
+      const amount = Math.floor(S.bal);
+      if (!u.country) error = 'Pick your country first';
+      else if (amount < 100) error = 'You need at least 100 Tencoin';
+      else {
+        S.bal -= amount; S.given += amount;
+        db.tcboard ||= {};
+        db.tcboard[u.country] = (db.tcboard[u.country] || 0) + amount;
+      }
+    }
+    return { tc: S, now, offline: away.away > 60 ? away.got : 0, error };
+  }
+
+  return { handle, grant: (u, key) => { get(u)[key]++; } };
+};

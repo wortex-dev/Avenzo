@@ -65,3 +65,17 @@ button:active{transform:scale(.95)}
 @keyframes tc-in{from{opacity:0;transform:translate3d(0,8px,0)}}
 #toast{z-index:30}
 @media (max-height:640px){.tc-bal{font-size:26px}.tc-hero{min-height:132px}}
+
+/* Qalin 3D tanga */
+.coin3d{perspective:800px}
+.stack3d{position:relative;width:100%;height:100%;transform-style:preserve-3d;transform:rotateY(-17deg) rotateX(7deg)}
+.stack3d .edge,.stack3d .face{position:absolute;inset:0;border-radius:50%}
+.stack3d .edge{background:repeating-conic-gradient(var(--e1) 0 3deg,var(--e2) 3deg 6deg)}
+.stack3d .face{transform:translateZ(10px);backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.stack3d .face.back{transform:rotateY(180deg) translateZ(10px)}
+.coin3d.mini .stack3d{transform:none}
+.coin3d.spin{animation:none}.coin3d.spin .stack3d{animation:tc-flip 6s linear infinite}
+@keyframes tc-flip{from{transform:rotateX(6deg) rotateY(0)}to{transform:rotateX(6deg) rotateY(360deg)}}
+.coin3d.big .twinkle,.coin3d.spin .twinkle{animation:tc-twinkle 1.8s ease-in-out infinite}
+@keyframes tc-twinkle{50%{opacity:.15}}
+.tc-nav button{font-size:8.5px}.tc-two{display:flex;gap:6px}.tc-two .claim{min-width:0}

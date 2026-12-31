@@ -84,7 +84,6 @@ function give(u, kind, n) {
   else if (kind === 'spins') u.spins += n;
   else if (kind === 'hints') u.hints += n;
   else if (kind === 'shield') u.shield = true;
-  else if (kind === 'tc') { /* Tencoin kuchaytirgichi ilovaning o'zida beriladi */ }
   else if (kind === 'spin') u.spins++;
   else if (kind === 'boost') u.boost = true;
   else if (kind === 'hint') u.hints += 2;
@@ -100,6 +99,7 @@ const state = (u, id) => ({
   ads: u.ads, adsLeft: MAX_ADS - u.ads, gifted: !!u.gifted, last: u.last, shield: !!u.shield, finalHour: finalHour(),
   board: full(db.scores),
   total: full(db.total || {}),
+  coins: full(db.tcboard || {}),
   today: u.today,
   ...ranking(u),
   invites: u.invites, spins: u.spins, hints: u.hints, boost: !!u.boost, quests: quests(u), prizes: PRIZES.map(p => [p[0], p[1]]), inline,
@@ -113,6 +113,7 @@ function reward(u) {
   if (kind === 'double') { if (u.last) addPoints(u, u.last); u.last = 0; }
   else if (kind === 'gift') { if (!u.gifted) { u.bonus += crypto.randomInt(1, 3); u.gifted = true; } }
   else if (kind === 'shield') u.shield = true;
+  else if (kind === 'tcfull' || kind === 'tcturbo') tc.grant(u, kind.slice(2));
   else u.bonus++;
   u.ads++; u.intent = null; dirty = true;
 }
@@ -174,9 +175,11 @@ async function checkBot() {
   catch (e) { console.error('Telegram:', e.message); }
 }
 
+const tc = require('./tc')({ db, tg });
+
 // Faqat ro'yxatdagi statik fayllar beriladi
 const STATIC = Object.fromEntries([
-  ['ui.css', 'text/css'], ['tencoin.css', 'text/css'], ['tencoin.js', 'text/javascript'], ['fx.js', 'text/javascript'], ['play.js', 'text/javascript'], ['icons.js', 'text/javascript'], ['burst.json', 'application/json'],
+  ['ui.css', 'text/css'], ['tencoin.css', 'text/css'], ['tencoin.js', 'text/javascript'], ['tc-core.js', 'text/javascript'], ['fx.js', 'text/javascript'], ['play.js', 'text/javascript'], ['icons.js', 'text/javascript'], ['burst.json', 'application/json'],
   ...['tap', 'good', 'bad', 'win', 'open', 'tick', 'reward'].map(n => [`sfx/${n}.wav`, 'audio/wav']),
 ].map(([f, type]) => ['/' + f, { type, data: fs.readFileSync(path.join(__dirname, 'public', f)) }]));
 
@@ -250,8 +253,13 @@ const server = http.createServer(async (req, res) => {
         }
         return reply();
       }
+      if (url.pathname === '/api/tc') {
+        const out = await tc.handle(u, id, b);
+        dirty = true;
+        return send(res, 200, { ...out, coins: full(db.tcboard || {}), country: u.country, invites: u.invites, today: u.today });
+      }
       if (url.pathname === '/api/intent') {
-        const ok = u.ads < MAX_ADS && ({ play: true, double: u.last > 0, gift: !u.gifted, shield: !u.shield, spin: true, boost: !u.boost, hint: u.hints < 10, tc: true })[b.kind];
+        const ok = u.ads < MAX_ADS && ({ play: true, double: u.last > 0, gift: !u.gifted, shield: !u.shield, spin: true, boost: !u.boost, hint: u.hints < 10, tcfull: true, tcturbo: true })[b.kind];
         if (!ok) return send(res, 400, { error: 'This reward is not available now' });
         u.intent = b.kind; dirty = true;
         return reply();
