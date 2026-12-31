@@ -60,6 +60,16 @@ GAMES.forEach(g => {
 
 function render(s) {
   me = s; window.tcState = s;
+  if (s.season) {
+    $('cupname').textContent = `Week ${s.season.n} Cup ends in`;
+    $('champ').hidden = !s.champ;
+    if (s.champ) $('champ').replaceChildren(icon('m1'), ` Week ${s.champ.n} champion: `, fl(s.champ.country), ' ' + names.of(s.champ.country));
+  }
+  GAMES.forEach((g, i) => {
+    const best = s.bests?.[g.id], tile = $('tiles').children[i];
+    let tag = tile.querySelector('em');
+    if (best) { tag ||= tile.appendChild(el('em', 'best num')); tag.textContent = `Best ${best}`; }
+  });
   const at = s.board.findIndex(([c]) => c === s.country), pts = s.board[at]?.[1] || 0;
   $('rankcard').replaceChildren(el('b', '', fl(s.country), pts ? `#${at + 1}` : '—'), el('small', '', names.of(s.country)));
   $('mycard').replaceChildren(el('b', '', String(s.today)), el('small', '', 'your points'));
@@ -390,13 +400,15 @@ async function play(g) {
     played++; render(s); view('result');
     $('rtext').replaceChildren('points for ', fl(s.country), ' ' + names.of(s.country));
     $('won').textContent = '+' + s.points;
+    $('record').hidden = !s.record;
+    if (s.record) sfx('reward');
   } catch (e) { fail(e); go('home', await api('me').catch(() => me)); }
   finally { playing = false; FX.playing(false); }
 }
 
 function share() {
   const place = me.board.findIndex(([c]) => c === me.country) + 1;
-  const text = `${flag(me.country)} ${names.of(me.country)} ${place ? 'is #' + place : 'needs you'} in Battleworld. 7 games before midnight. Help us win!`;
+  const text = `${flag(me.country)} ${names.of(me.country)} ${place ? 'is #' + place : 'needs you'} in this week’s Battleworld cup. Help us win!`;
   const url = `https://t.me/share/url?url=${encodeURIComponent(`https://t.me/${me.bot}?start=ref_${me.uid}`)}&text=${encodeURIComponent(text)}`;
   try { tg.openTelegramLink(url); } catch { open(url); }
 }
@@ -464,12 +476,15 @@ for (const b of $('nav').children) b.onclick = () => {
 
 $('join').onclick = () => api('country', { country: chosen, ref }).then(s => go('home', s)).catch(fail);
 
-// Yangi yilgacha sanoq
-const target = new Date(2027, 0, 1).getTime();
+// Haftalik kubok tugashigacha sanoq
+let refreshed = 0;
 (function tick() {
-  const s = Math.max(0, Math.floor((target - Date.now()) / 1000));
-  if (!s) $('clock').replaceChildren(el('b', 'num', 'Happy 2027!'));
-  else $('clock').replaceChildren(...[[Math.floor(s / 86400), 'days'], [Math.floor(s / 3600) % 24, 'hours'], [Math.floor(s / 60) % 60, 'min'], [s % 60, 'sec']]
+  const end = me?.season?.end;
+  if (!end) return void setTimeout(tick, 300);
+  const s = Math.max(0, Math.floor((end - Date.now()) / 1000));
+  // Hafta tugadi: yangi haftani serverdan olamiz
+  if (!s && refreshed !== end) { refreshed = end; api('me').then(render).catch(() => { refreshed = 0; }); }
+  $('clock').replaceChildren(...[[Math.floor(s / 86400), 'days'], [Math.floor(s / 3600) % 24, 'hours'], [Math.floor(s / 60) % 60, 'min'], [s % 60, 'sec']]
     .map(([v, u]) => el('span', '', el('b', 'num', String(v).padStart(2, '0')), el('small', '', u))));
   setTimeout(tick, 1000);
 })();

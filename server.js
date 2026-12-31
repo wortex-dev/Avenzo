@@ -38,7 +38,25 @@ for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { save(); process
 
 const today = () => new Date().toISOString().slice(0, 10);
 const yesterday = () => new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+// Haftalik kubok: har dushanba 00:00 UTC da reyting yangidan boshlanadi, g'olib saqlanib qoladi
+const DAY_MS = 86400000;
+const nextMonday = t => { const d = new Date(t); d.setUTCHours(24, 0, 0, 0); while (d.getUTCDay() !== 1) d.setUTCDate(d.getUTCDate() + 1); return d.getTime(); };
+function roll() {
+  const now = Date.now();
+  // Birinchi hafta kamida 7 kun davom etadi
+  if (!db.season) { db.season = { n: 1, end: nextMonday(now + 6 * DAY_MS) }; dirty = true; }
+  if (now < db.season.end) return;
+  const totals = Object.entries(db.total || {}).filter(x => x[0]).sort((a, b) => b[1] - a[1]);
+  if (totals[0]?.[1]) {
+    db.champ = { n: db.season.n, country: totals[0][0], points: totals[0][1] };
+    (db.history ||= []).push({ n: db.season.n, end: db.season.end, top: totals.slice(0, 10) });
+  }
+  db.total = {};
+  db.season = { n: db.season.n + 1, end: nextMonday(now) };
+  dirty = true;
+}
 function getUser(id) {
+  roll();
   const day = today();
   if (db.day !== day) { db.day = day; db.scores = {}; dirty = true; }
   const u = db.users[id] ||= { country: '', day, best: 0, streak: 0 };
@@ -51,6 +69,7 @@ function getUser(id) {
   return u;
 }
 function addPoints(u, pts, donated) {
+  roll();
   u.today += pts;
   if (!donated) u.gamePts += pts;
   db.scores[u.country] = (db.scores[u.country] || 0) + pts;
@@ -99,7 +118,7 @@ const state = (u, id) => ({
   uid: id, country: u.country, best: u.best, streak: u.streak,
   left: Math.max(0, FREE_PLAYS + (u.streak >= 3 ? 1 : 0) + u.bonus - u.used),
   ads: u.ads, adsLeft: MAX_ADS - u.ads, gifted: !!u.gifted, last: u.last, shield: !!u.shield, finalHour: finalHour(),
-  board: full(db.total || {}),
+  board: full(db.total || {}), season: db.season, champ: db.champ || null, bests: u.bests || {},
   shop: shop.items, gameX: POINTS_X,
   today: u.gamePts,
   ...ranking(u),
@@ -236,7 +255,7 @@ const server = http.createServer(async (req, res) => {
       const link = ref ? `${APP_URL}?ref=${ref}` : APP_URL;
       if (m?.text?.startsWith('/start')) await tg('sendMessage', {
         chat_id: m.chat.id, parse_mode: 'HTML',
-        text: '◆ <b>Avenzo Battleworld: New Year Cup</b>\n\n7 games. One country. Lift your flag to the top of the world before midnight.',
+        text: '◆ <b>Avenzo Battleworld</b>\n\n7 games. One country. A new world cup every week. Lift your flag to the top.',
         reply_markup: { inline_keyboard: [[{ text: 'Play for my country', web_app: { url: link } }]] },
       });
       return send(res, 200, {});
@@ -258,7 +277,7 @@ const server = http.createServer(async (req, res) => {
           // Do'st taklif qilgan o'yinchiga +1 urinish
           if (/^\d+$/.test(b.ref) && b.ref !== id && db.users[b.ref]) {
             const f = getUser(b.ref);
-            if (f.invites < MAX_INVITES) { f.invites++; f.bonus++; }
+            if (f.invites < MAX_INVITES) { f.invites++; f.bonus++; f.spins++; }
           }
         }
         return reply();
@@ -335,10 +354,12 @@ const server = http.createServer(async (req, res) => {
         const age = g ? Date.now() - g.start : 0;
         if (!rule || age < rule.min || age > rule.time + 30000) return send(res, 400, { error: 'Invalid game' });
         const pts = rule.score(g, b.data ?? b.taps) * g.mult * POINTS_X;
+        const kind = g.kind || 'catch', before = (u.bests ||= {})[kind] || 0;
+        u.bests[kind] = Math.max(before, pts);
         u.game = null; u.best = Math.max(u.best, pts); u.last = pts; dirty = true;
         if (u.lastPlay !== today()) { u.streak++; u.lastPlay = today(); }
         addPoints(u, pts);
-        return reply({ points: pts });
+        return reply({ points: pts, record: before > 0 && pts > before });
       }
     }
     send(res, 404, {});
@@ -355,8 +376,8 @@ server.listen(PORT, async () => {
     await checkBot();
     console.log(await tg('setWebhook', { url: APP_URL + '/webhook', secret_token: HOOK_SECRET, allowed_updates: ['message', 'inline_query', 'callback_query', 'pre_checkout_query'] }));
     await tg('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Play', web_app: { url: APP_URL } } });
-    await tg('setMyDescription', { description: 'New Year Cup: 7 quick games, score for your country and climb the world ranking.' });
-    await tg('setMyShortDescription', { short_description: '7 games. Your country. New Year Cup' });
-    await tg('setMyCommands', { commands: [{ command: 'start', description: 'Play the New Year Cup' }, { command: 'paysupport', description: 'Payment help' }] });
+    await tg('setMyDescription', { description: 'Weekly country cup: 7 quick games and a tap game. Score for your country and climb the world ranking.' });
+    await tg('setMyShortDescription', { short_description: '7 games. Your country. A new cup weekly' });
+    await tg('setMyCommands', { commands: [{ command: 'start', description: 'Play this week’s cup' }, { command: 'paysupport', description: 'Payment help' }] });
   } catch (e) { console.error('Telegram:', e.message); }
 });

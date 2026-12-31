@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#070709">
-<title>Avenzo Battleworld: New Year Cup</title>
+<title>Avenzo Battleworld: Weekly Cup</title>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
 <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
 <script defer src="https://sad.adsgram.ai/js/sad.min.js"></script>
@@ -17,13 +17,13 @@
   <div class="globe" data-i="gem"></div>
   <p class="brand">AVENZO</p>
   <h1 class="mega">BATTLE<br>WORLD</h1>
-  <p class="ribbon">New Year Cup 2027</p>
+  <p class="ribbon">Winter Cup 2027</p>
   <ul class="pitch">
     <li><span data-i="pad"></span>7 games, one winner’s cup</li>
     <li><span data-i="globe"></span>63 countries in the race</li>
     <li><span data-i="fire"></span>Every point lifts your flag</li>
   </ul>
-  <p class="call">Your country needs you tonight.</p>
+  <p class="call">Your country needs you this week.</p>
   <button class="btn main" id="enter">Enter the battle</button>
 </div>
 <div class="snow" aria-hidden="true"><i></i><i></i></div>
@@ -44,7 +44,8 @@
   </section>
 
   <section id="home" hidden>
-    <div id="clock" aria-label="Time left until New Year"></div>
+    <p id="cupname" class="center">Weekly Cup</p>
+    <div id="clock" aria-label="Time left in this week’s cup"></div>
     <div class="bento">
       <button id="rankcard" class="stat wide"></button>
       <div class="stat" id="mycard"></div>
@@ -61,13 +62,14 @@
   <section id="ranking" hidden>
     <h2 class="big center">World ranking</h2>
     <p class="sub">All game points and Tencoin count here</p>
+    <p class="champ" id="champ" hidden></p>
     <div id="podium"></div>
     <p class="chase" id="chase"></p>
     <div class="card"><div id="scroll"><ol id="board"></ol></div></div>
   </section>
 
   <section id="rewards" hidden>
-    <h2 class="big center">Holiday rewards</h2>
+    <h2 class="big center">Winter rewards</h2>
     <p class="sub" id="wallet"></p>
     <h3>Frost shop</h3>
     <div id="shop"></div>
@@ -80,7 +82,7 @@
     <button class="reward" id="spinad"><span data-i="wheel"></span><b>Extra spin<small>Watch a short ad</small></b></button>
     <button class="reward" id="boost"><span data-i="rocket"></span><b>x2 booster<small>Your next game counts double</small></b></button>
     <button class="reward" id="hintad"><span data-i="wand"></span><b>Two 50/50 hints<small>For Brain Quiz and Emoji Riddle</small></b></button>
-    <button class="reward" id="share"><span data-i="horn"></span><b>Invite a friend<small>You get +1 play when they join</small></b></button>
+    <button class="reward" id="share"><span data-i="horn"></span><b>Invite a friend<small>+1 play and 1 wheel spin when they join</small></b></button>
   </section>
 
   <section id="wheel" hidden>
@@ -105,6 +107,7 @@
     <div class="tree" data-i="star"></div>
     <div class="num" id="won">0</div>
     <h2 class="big" id="rtext"></h2>
+    <p class="chase" id="record" hidden>New personal best!</p>
     <button class="btn main" id="dbl"><span data-i="bolt"></span> Watch ad: double my points</button>
     <button class="btn gold" id="rshare"><span data-i="send"></span> Call friends to help</button>
     <button class="btn" id="back">Back to games</button>
@@ -124,6 +127,7 @@
     <li><span data-i="pad"></span> 7 games. Every game uses 1 play.</li>
     <li><span data-i="flag"></span> All your points go to your country. 10 Tencoin = 1 point.</li>
     <li><span data-i="fire"></span> Play 3 days in a row for an extra daily play.</li>
+    <li><span data-i="cup"></span> A new cup starts every Monday 00:00 UTC. The ranking resets then.</li>
     <li><span data-i="clock"></span> Points count double from 23:00 to 00:00 UTC.</li>
   </ul>
   <div class="stack">

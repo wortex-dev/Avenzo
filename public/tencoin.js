@@ -273,7 +273,7 @@
     },
     frens() {
       const n = info.invites || 0, done = S.done.fren || 0;
-      return [h('h2', 'big center', 'Invite friends'), h('p', 'sub', 'Each friend who joins today: +1 game play and 2,500 Tencoin'),
+      return [h('h2', 'big center', 'Invite friends'), h('p', 'sub', 'Each friend who joins today: +1 play, 1 wheel spin and 2,500 Tencoin'),
         btn('btn main', () => window.tcShare?.(), icon('send'), ' Send invite'),
         row('send', 'Joined today', `${n} friends`, act(n > done ? 'Claim ' + short((n - done) * 2500) : 'Claim', () => act2('fren'), n <= done))];
     },
