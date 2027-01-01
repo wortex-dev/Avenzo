@@ -10,6 +10,11 @@ primary_region = "fra"
   auto_stop_machines = "off"
   min_machines_running = 1
 
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 250
+    hard_limit = 2000
+
 [[vm]]
   size = "shared-cpu-1x"
   memory = "256mb"

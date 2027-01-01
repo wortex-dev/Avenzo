@@ -8,7 +8,10 @@
   try { muted = localStorage.getItem('muted') === '1'; } catch {}
 
   const sounds = {};
-  if (window.Howl) for (const n of ['tap', 'good', 'bad', 'win', 'open', 'tick', 'reward']) sounds[n] = new Howl({ src: [`/sfx/${n}.wav`] });
+  // Howler sekin yuklansa ham ilova kutib turmaydi
+  const loadSounds = () => { if (window.Howl) for (const n of ['tap', 'good', 'bad', 'win', 'open', 'tick', 'reward']) sounds[n] ||= new Howl({ src: [`/sfx/${n}.wav`] }); };
+  loadSounds();
+  document.getElementById('howler')?.addEventListener('load', loadSounds);
 
   function muteIcon() { $('mute').replaceChildren(icon(muted ? 'belloff' : 'bell')); }
 

@@ -19,8 +19,12 @@ module.exports = ({ db, tg, addPoints, perPoint }) => {
     return u.tc;
   };
 
-  async function handle(u, id, b) {
+  // Admin balansi cheksiz: haqiqiy balans o'zgarmaydi, reytingga ham qo'shilmaydi
+  const INF = 1e15;
+  async function handle(u, id, b, admin) {
     const S = get(u, b.old), now = Date.now();
+    const real = S.bal;
+    if (admin) { S.bal = INF; S.full = S.turbo = 99; }
     const away = C.tick(S, now);
     // Taplar: soniyasiga cheklangan "jeton"lar bilan
     S.tokens = Math.min(BURST, S.tokens + (now - S.tk) / 1000 * TAPS_PER_SEC);
@@ -78,8 +82,12 @@ module.exports = ({ db, tg, addPoints, perPoint }) => {
       const fresh = (u.invites || 0) - (S.done.fren || 0);
       if (fresh > 0) { S.done.fren = u.invites; reward(fresh * 2500); }
     } else if (b.op === 'donate') {
-      const points = Math.floor(S.bal / perPoint), amount = points * perPoint;
-      if (!u.country) error = 'Pick your country first';
+      // O'yinchi xohlagan miqdorini o'tkazadi; miqdor yuborilmasa hammasi
+      const want = b.amount === undefined ? S.bal : Math.floor(Number(b.amount) || 0);
+      const points = Math.floor(Math.max(0, Math.min(want, S.bal)) / perPoint), amount = points * perPoint;
+      if (admin) error = 'Unlimited admin coins don’t count in the world ranking';
+      else if (!u.country) error = 'Pick your country first';
+      else if (want > S.bal) error = 'Not enough Tencoin';
       else if (amount < 100) error = 'You need at least 100 Tencoin';
       else {
         S.bal -= amount; S.given += amount;
@@ -88,7 +96,9 @@ module.exports = ({ db, tg, addPoints, perPoint }) => {
     }
     const sponsors = (db.tasks || []).filter(t => t.done < t.max || S.once['sp' + t.id])
       .map(t => ({ id: t.id, title: t.title, url: t.url, channel: !!t.channel, reward: t.reward, done: !!S.once['sp' + t.id] }));
-    return { tc: S, now, offline: away.away > 60 ? away.got : 0, error, sponsors };
+    let view = S;
+    if (admin) { view = { ...S, inf: true }; S.bal = real; }
+    return { tc: view, now, offline: away.away > 60 ? away.got : 0, error, sponsors };
   }
 
   // Reklama yoki xarid mukofoti

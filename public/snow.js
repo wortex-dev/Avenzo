@@ -3,10 +3,12 @@
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const cv = document.createElement('canvas'); cv.id = 'snowfx'; cv.setAttribute('aria-hidden', 'true');
   document.body.append(cv);
-  const x = cv.getContext('2d'), R = Math.random, STEP = 4, MAX = 10;
+  const x = cv.getContext('2d'), R = Math.random, STEP = 4, MAX = 8;
   const SELECT = '.tc-hero,#clock,.stat,.promo,.tile,.bizcard,.reward,.quest,#nav,.btn,.step,.tc-row,.biz,.tc-nav,.pitch li,.card,.chatcard';
   let W = 0, H = 0, D = 1, targets = [], scanned = 0, last = 0;
-  const piles = new WeakMap(), flakes = [], bits = [];
+  const piles = new WeakMap(), flakes = [], bits = [], sparks = [];
+  // Kuchsiz telefonda zarralar kamroq: qotmasligi uchun
+  const weak = (navigator.deviceMemory || 8) <= 3 || (navigator.hardwareConcurrency || 8) <= 4;
 
   function sprite(size, crystal) {
     const s = Object.assign(document.createElement('canvas'), { width: size, height: size }), g = s.getContext('2d'), c = size / 2;
@@ -20,16 +22,50 @@
     return s;
   }
   const dot = sprite(24), star = sprite(48, true);
+  // Yengil yaltiroq: to'rt nurli yulduzcha
+  function glint(color) {
+    const s = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }), g = s.getContext('2d');
+    const glow = g.createRadialGradient(32, 32, 0, 32, 32, 14);
+    glow.addColorStop(0, '#fff'); glow.addColorStop(.35, color + 'aa'); glow.addColorStop(1, color + '00');
+    g.fillStyle = glow; g.fillRect(0, 0, 64, 64);
+    g.fillStyle = color; g.beginPath();
+    for (let i = 0; i < 8; i++) { const r = i % 2 ? 3 : 31, a = i * Math.PI / 4; g.lineTo(32 + r * Math.cos(a), 32 + r * Math.sin(a)); }
+    g.fill();
+    return s;
+  }
+  const glints = ['#ffe39a', '#bfe8ff', '#ffd0ea'].map(glint);
+  let comet = null, nextComet = 4000;
+  function shine(now, dt) {
+    if (sparks.length < (weak ? 6 : 14) && R() < .25) sparks.push({ x: R() * W, y: R() * H, r: 3 + R() * 7, t: 0, d: .9 + R() * 1.6, g: glints[R() * 3 | 0] });
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const p = sparks[i]; p.t += dt;
+      if (p.t >= p.d) { sparks.splice(i, 1); continue; }
+      const a = Math.sin(Math.PI * p.t / p.d), r = p.r * (.5 + a * .5);
+      x.globalAlpha = a * .7; x.drawImage(p.g, p.x - r, p.y - r, r * 2, r * 2);
+    }
+    // Ahyon-ahyonda uchar yulduz
+    if (!comet && now > nextComet) comet = { x: W * (.3 + R() * .7), y: H * R() * .3, t: 0 };
+    if (comet) {
+      comet.t += dt; const cx = comet.x - comet.t * 420, cy = comet.y + comet.t * 190;
+      const g = x.createLinearGradient(cx, cy, cx + 90, cy - 41);
+      g.addColorStop(0, '#fff'); g.addColorStop(1, '#ffffff00');
+      x.globalAlpha = Math.max(0, Math.sin(Math.PI * comet.t / .9)) * .8; x.strokeStyle = g; x.lineWidth = 1.6; x.lineCap = 'round';
+      x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + 90, cy - 41); x.stroke();
+      if (comet.t > .9) { comet = null; nextComet = now + 7000 + R() * 9000; }
+    }
+    x.globalAlpha = 1;
+  }
 
   function spawn(f, top) {
-    const z = R();
-    Object.assign(f, { x: R() * W, y: top ? -20 : R() * H, z, r: z > .93 ? 6 + R() * 4 : 1.2 + z * 2.8, v: 22 + z * 55, p: R() * 7, spin: R() * 7, star: z > .93 });
+    const z = R(), big = R() < .045;
+    // big: ekranga yaqin, xira yirik parcha — chuqurlik hissi
+    Object.assign(f, { x: R() * W, y: top ? -30 : R() * H, z: big ? .2 : z, r: big ? 9 + R() * 9 : z > .9 ? 5 + R() * 4 : 1 + z * 2.8, v: big ? 70 + R() * 40 : 20 + z * 55, p: R() * 7, spin: R() * 7, star: !big && z > .9, big });
     return f;
   }
   function size() {
     D = Math.min(1.5, devicePixelRatio || 1); W = innerWidth; H = innerHeight;
     cv.width = W * D; cv.height = H * D; x.setTransform(D, 0, 0, D, 0, 0);
-    const n = Math.min(150, Math.round(W * H / 2600));
+    const n = Math.min(weak ? 80 : 160, Math.round(W * H / 2400));
     flakes.length = 0; for (let i = 0; i < n; i++) flakes.push(spawn({}));
   }
 
@@ -97,7 +133,8 @@
     if (now - last < 32 || document.hidden) return;
     const dt = Math.min(.08, (now - last) / 1000); last = now;
     if (now - scanned > 600) { scanned = now; scan(); }
-    const list = visible(), wind = Math.sin(now / 5200) * 14;
+    // Shamol to'lqini: ba'zan kuchayib, qorni uchirib o'tadi
+    const list = visible(), wind = Math.sin(now / 5200) * 14 + Math.max(0, Math.sin(now / 3100)) ** 6 * 38;
     x.clearRect(0, 0, W, H);
     // Sekin-asta tabiiy to'planish
     for (const t of list) for (let k = 0; k < Math.ceil(t.r.width / 110); k++) if (R() < .5) add(t, R() * t.r.width, .55 + R() * .6, 4);
@@ -106,19 +143,20 @@
       f.y += f.v * dt; f.x += (Math.sin(now / 900 + f.p) * 12 + wind * f.z) * dt;
       if (f.y > H + 12 || f.x < -20 || f.x > W + 20) { spawn(f, true); continue; }
       let landed = false;
-      if (f.z > .35) for (const t of list) {
+      if (f.z > .35 && !f.big) for (const t of list) {
         const dx = f.x - t.r.left;
         if (dx < 2 || dx > t.r.width - 2) continue;
         const top = edge(t, dx) - (t.h[Math.round(dx / STEP)] || 0);
         if (before <= top && f.y > top && R() < .22) { add(t, dx, 1.6 + f.r * .4, 3); landed = true; break; }
       }
       if (landed) { spawn(f, true); continue; }
-      x.globalAlpha = .35 + f.z * .65;
+      x.globalAlpha = f.big ? .2 : .35 + f.z * .65;
       if (f.star) { x.save(); x.translate(f.x, f.y); x.rotate(f.spin + now / 2400 * (f.p > 3.5 ? 1 : -1)); x.drawImage(star, -f.r, -f.r, f.r * 2, f.r * 2); x.restore(); }
       else x.drawImage(dot, f.x - f.r, f.y - f.r, f.r * 2, f.r * 2);
     }
     x.globalAlpha = 1;
     for (const t of list) pile(t);
+    if (document.getElementById('game')?.hidden !== false) shine(now, dt);
     // Bosilganda to'kilgan qor
     for (let i = bits.length - 1; i >= 0; i--) {
       const b = bits[i]; b.vy += 420 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;

@@ -2,7 +2,8 @@ const $ = id => document.getElementById(id);
 const tg = window.Telegram?.WebApp;
 try { tg.ready(); tg.expand(); tg.disableVerticalSwipes?.(); } catch {}
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const names = new Intl.DisplayNames(['en'], { type: 'region' });
+// Eski telefonlarda Intl.DisplayNames bo'lmasligi mumkin
+const names = (() => { try { return new Intl.DisplayNames(['en'], { type: 'region' }); } catch { return { of: c => c }; } })();
 const flag = c => String.fromCodePoint(...[...c].map(x => 127397 + x.charCodeAt()));
 const ref = new URLSearchParams(location.search).get('ref') || tg?.initDataUnsafe?.start_param?.match(/^ref_(\d+)$/)?.[1];
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -32,11 +33,18 @@ function toast(text) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, 2600);
 }
 const fail = e => toast(e.message || 'Something went wrong. Try again.');
-async function api(p, data) {
-  const r = await fetch('/api/' + p, { method: 'POST', body: JSON.stringify({ initData: tg?.initData, ...data }) });
-  const j = await r.json();
-  if (!r.ok) throw new Error(j.error);
-  return j;
+// Sekin internetda so'rov osilib qolmaydi; holatni o'qish avtomatik qayta uriniladi
+async function api(p, data, tries = p === 'me' ? 3 : 1) {
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 12000);
+  try {
+    const r = await fetch('/api/' + p, { method: 'POST', body: JSON.stringify({ initData: tg?.initData, ...data }), signal: stop.signal });
+    const j = await r.json();
+    if (!r.ok) throw Object.assign(new Error(j.error), { server: true });
+    return j;
+  } catch (e) {
+    if (!e.server && tries > 1) { await wait(1200); return api(p, data, tries - 1); }
+    throw e.server ? e : new Error('No connection. Try again');
+  } finally { clearTimeout(timer); }
 }
 const buzz = hard => { try { tg.HapticFeedback.impactOccurred(hard ? 'heavy' : 'light'); } catch {} };
 const sfx = n => FX.sfx(n);
@@ -420,11 +428,23 @@ async function play(g) {
   finally { playing = false; FX.playing(false); }
 }
 
-function share() {
-  const place = me.board.findIndex(([c]) => c === me.country) + 1;
-  const text = `${flag(me.country)} ${names.of(me.country)} ${place ? 'is #' + place : 'needs you'} in this week’s Battleworld cup. Help us win!`;
-  const url = `https://t.me/share/url?url=${encodeURIComponent(`https://t.me/${me.bot}?start=ref_${me.uid}`)}&text=${encodeURIComponent(text)}`;
-  try { tg.openTelegramLink(url); } catch { open(url); }
+// Rasmli taklif to'g'ridan-to'g'ri tanlangan chatga yuboriladi; eski Telegramda havola ulashiladi
+let sharing = false;
+async function share() {
+  if (sharing) return;
+  sharing = true;
+  try {
+    const { id, link, text } = await api('invite');
+    const plain = () => {
+      const url = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
+      try { tg.openTelegramLink(url); } catch { open(url); }
+    };
+    let native = false;
+    try { native = !!id && tg.isVersionAtLeast('8.0') && !!tg.shareMessage; } catch {}
+    if (native) tg.shareMessage(id, sent => { if (sent) toast('Invite sent!'); });
+    else plain();
+  } catch (e) { fail(e); }
+  finally { sharing = false; }
 }
 async function watch(kind, done) {
   const btns = ['ad', 'gift', 'shield', 'dbl', 'spinad', 'wheelad', 'boost', 'hintad'].map($);
@@ -432,6 +452,7 @@ async function watch(kind, done) {
   try {
     const before = (await api('intent', { kind })).ads;
     FX.hush(true);
+    if (!window.Adsgram) throw new Error();
     await window.Adsgram.init({ blockId: me.blockId }).show();
     toast('Adding your reward…');
     for (let i = 0; i < 6; i++) {
@@ -517,4 +538,8 @@ api('me').then(async s => {
     $('flags').append(b);
   });
   view('pick');
-}).catch(e => { $('splash').classList.add('gone'); $('loadmsg').textContent = e.message + '. Close the game and open it again.'; });
+}).catch(e => {
+  $('splash').classList.add('gone');
+  const again = el('button', 'btn main', 'Try again'); again.onclick = () => location.reload();
+  $('loadmsg').textContent = e.message; $('load').append(again);
+});

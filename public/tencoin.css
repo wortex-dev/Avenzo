@@ -78,3 +78,11 @@ button:active{transform:scale(.95)}
 
 /* Tanga ostidagi soya: havoda turgandek */
 .tc-coin::after{content:"";position:absolute;left:14%;right:14%;bottom:-11%;height:9%;border-radius:50%;background:radial-gradient(closest-side,#000c,#0000);pointer-events:none}
+
+.tc-amount{width:100%;padding:14px;border-radius:16px;border:1px solid #ffd76a88;background:#0008;color:#fff;font:800 20px/1.2 inherit;font-family:inherit;text-align:center;outline:none}
+.tc-amount:focus{border-color:#ffd76a;box-shadow:0 0 0 3px #ffd76a33}
+.tc-chips{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.tc-chips button{padding:10px 0;border-radius:12px;border:1px solid #ffffff2b;background:linear-gradient(180deg,#3d4a86,#232c5c);color:#fff;font-weight:700;box-shadow:0 4px 0 #05081a}
+.tc-chips button:disabled{opacity:.45}
+#tc .tc-nav button[aria-current=true]{background:linear-gradient(180deg,#fff0a8,#ffc62e 48%,#ee9405);color:#3a2000}
+#tc .tc-nav button[aria-current=true] .ic svg{stroke:#3a2000}

@@ -299,3 +299,29 @@ section{padding-left:2px;padding-right:2px;margin:0 -2px}
 .chatcard:nth-of-type(1){background:linear-gradient(135deg,#7c3aed,#be185d)}.chatcard:nth-of-type(2){background:linear-gradient(135deg,#ea580c,#be123c)}.chatcard:nth-of-type(3){background:linear-gradient(135deg,#0891b2,#1d4ed8)}.chatcard:nth-of-type(4){background:linear-gradient(135deg,#059669,#065f46)}.chatcard:nth-of-type(5){background:linear-gradient(135deg,#db2777,#6d28d9)}
 #tc .tc-nav button[aria-current=true]{color:#3a2000}#tc .tc-nav button[aria-current=true] .ic svg{stroke:#3a2000}
 .shopitem>div{grid-template-columns:1fr;gap:2px}
+
+/* Yangi yil bezaklari: gulchiroq, archalar, kirishdagi tangalar halqasi */
+#garland{position:fixed;left:0;right:0;top:0;height:20px;z-index:39;display:flex;justify-content:space-around;pointer-events:none}
+#garland::before{content:"";position:absolute;left:-2%;right:-2%;top:-9px;height:14px;border-bottom:1.5px solid #1f6b4a;border-radius:50%}
+#garland i{width:7px;height:10px;margin-top:4px;border-radius:50%;background:#ff5b5b;color:#ff5b5b;box-shadow:0 0 9px 2px currentColor;animation:bulb 2.4s ease-in-out infinite}
+#garland i:nth-child(even){margin-top:8px}
+#garland i:nth-child(5n+2){background:#ffd24a;color:#ffd24a;animation-delay:.4s}
+#garland i:nth-child(5n+3){background:#4be38a;color:#4be38a;animation-delay:.9s}
+#garland i:nth-child(5n+4){background:#5ab8ff;color:#5ab8ff;animation-delay:1.4s}
+#garland i:nth-child(5n){background:#d77bff;color:#d77bff;animation-delay:1.9s}
+@keyframes bulb{50%{opacity:.35}}
+#splash{overflow-x:hidden}
+#splash>*{position:relative;z-index:1}
+#splash .fir{position:absolute;z-index:0;bottom:-4px;fill:#0d3f36;opacity:.8;pointer-events:none}
+.fir.f1{left:-28px;width:110px}.fir.f2{left:46px;width:68px;fill:#15564a}.fir.f3{right:-30px;width:118px}.fir.f4{right:52px;width:62px;fill:#15564a}
+#splash .globe{position:relative;width:min(72vw,270px);height:min(72vw,270px,34vh);flex:none;display:grid;place-items:center;--r:min(30vw,112px,14.5vh)}
+#splash .globe .coin{position:relative;width:min(34vw,128px,16vh);height:min(34vw,128px,16vh);animation:float 3.6s ease-in-out infinite}
+.ring{position:absolute;left:50%;top:50%;animation:spinring 26s linear infinite}
+.ring span{position:absolute;width:46px;height:46px;margin:-23px;transform:rotate(calc(var(--n) * 45deg)) translateY(calc(-1 * var(--r))) rotate(calc(var(--n) * -45deg))}
+.ring img{display:block;width:100%;height:100%;border-radius:50%;filter:drop-shadow(0 4px 8px #000a) drop-shadow(0 0 8px #ffd76a66);animation:spinring 26s linear infinite reverse}
+@keyframes spinring{to{transform:rotate(360deg)}}
+@keyframes float{50%{transform:translateY(-7px) scale(1.03)}}
+@media (prefers-reduced-motion:reduce){#garland i,.ring,.ring img,#splash .globe .coin{animation:none}}
+#splash>*{flex:none}
+#splash .fir{position:absolute}
+@media (max-height:690px){#splash{gap:8px;padding-top:24px}#splash .call{display:none}#splash .pitch li{padding-top:7px;padding-bottom:7px}}

@@ -43,6 +43,7 @@
   let muted = false;
   try { muted = localStorage.getItem('tcmute') === '1'; } catch {}
   const now = () => Date.now() + skew;
+  const money = () => S.inf ? '∞' : fmt(S.bal);
   const power = () => TC.power(S), limit = () => TC.limit(S);
   const oldBalance = () => { try { return JSON.parse(localStorage.getItem('tc1:' + (tg?.initDataUnsafe?.user?.id || 0))).bal; } catch { return 0; } };
 
@@ -102,10 +103,10 @@
   leagueEl.onclick = () => show('league');
 
   function head() {
-    balEl.textContent = fmt(S.bal);
+    balEl.textContent = money();
     leagueEl.textContent = LEAGUES[TC.league(S)][0] + ' league';
     soundBtn.replaceChildren(icon(muted ? 'belloff' : 'bell'));
-    const hero = q('#tc-herobal'); if (hero) hero.textContent = fmt(S.bal);
+    const hero = q('#tc-herobal'); if (hero) hero.textContent = money();
   }
   function show(id) {
     tab = id; live = {};
@@ -253,14 +254,29 @@
       const code = info.country, board = info.board || [];
       const total = board.find(c => c[0] === code)?.[1] || 0, rank = board.findIndex(c => c[0] === code) + 1;
       const name = code ? new Intl.DisplayNames(['en'], { type: 'region' }).of(code) : 'your country';
-      const points = Math.floor(S.bal / 10);
+      const max = S.inf ? 0 : Math.floor(S.bal / 10) * 10;
+      const input = Object.assign(h('input', 'tc-amount'), { type: 'text', inputMode: 'numeric', placeholder: 'Amount of Tencoin', autocomplete: 'off' });
+      input.setAttribute('aria-label', 'Amount of Tencoin to add');
+      const value = () => Math.floor(Number(input.value.replace(/\D/g, '')) / 10) * 10;
       const give = btn('btn main', () => {
-        const text = `Turn ${fmt(points * 10)} Tencoin into ${fmt(points)} points for ${name}? You cannot take it back.`;
-        const yes = () => { hap('heavy'); act2('donate'); };
+        const amount = value();
+        const text = `Turn ${fmt(amount)} Tencoin into ${fmt(amount / 10)} points for ${name}? You cannot take it back.`;
+        const yes = () => { hap('heavy'); act2('donate', { amount }); };
         try { tg.showConfirm(text, ok => ok && yes()); } catch { if (confirm(text)) yes(); }
-      }, `Add ${fmt(points)} points to ${name}`);
-      give.disabled = !code || points < 10;
-      return [h('h2', 'big center', `Power up ${name}`), h('p', 'sub', '10 Tencoin = 1 point in the world ranking'), give,
+      }, '');
+      const sync = () => {
+        const amount = value();
+        give.disabled = !code || amount < 100 || amount > max;
+        give.textContent = S.inf ? 'Unlimited admin coins don’t count here' : max < 100 ? 'Collect at least 100 Tencoin' : amount > max ? 'Not enough Tencoin' : amount < 100 ? 'Enter 100 or more' : `Add ${fmt(amount / 10)} points to ${name}`;
+      };
+      const set = n => { input.value = n ? fmt(n) : ''; sync(); };
+      input.oninput = () => { const n = Number(input.value.replace(/\D/g, '').slice(0, 15)); input.value = n ? fmt(n) : ''; sync(); };
+      const chips = h('div', 'tc-chips', ...[['10%', .1], ['25%', .25], ['50%', .5], ['All', 1]].map(([label, part]) => {
+        const b = btn('', () => set(Math.floor(max * part / 10) * 10), label); b.disabled = max < 100; return b;
+      }));
+      input.disabled = max < 100;
+      set(0);
+      return [h('h2', 'big center', `Power up ${name}`), h('p', 'sub', '10 Tencoin = 1 point in the world ranking'), input, chips, give,
         row('cup', total ? `#${rank} with ${fmt(total)} points` : 'No points yet', 'World ranking', h('span')),
         row('gold', fmt(S.given), 'Tencoin you have added', h('span'))];
     },

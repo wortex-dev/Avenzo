@@ -23,18 +23,18 @@ const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 const HOOK_SECRET = sha('hook' + BOT_TOKEN);
 let botName = '';
 
-fs.mkdirSync(DATA_DIR, { recursive: true });
-const FILE = path.join(DATA_DIR, 'db.json');
-const db = fs.existsSync(FILE) ? JSON.parse(fs.readFileSync(FILE, 'utf8')) : { users: {}, day: '', scores: {} };
+const store = require('./store')(DATA_DIR);
+const { db } = store;
 let dirty = false;
 function save() {
-  if (!dirty) return;
-  dirty = false;
-  fs.writeFileSync(FILE + '.tmp', JSON.stringify(db));
-  fs.renameSync(FILE + '.tmp', FILE);
+  if (dirty) { store.dirty(); dirty = false; }
+  store.flush();
 }
 setInterval(save, 2000);
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { save(); process.exit(0); });
+// Kutilmagan xatoda ma'lumot saqlanadi, Fly serverni darhol qayta ko'taradi
+process.on('unhandledRejection', e => console.error('Rejection:', e?.message || e));
+process.on('uncaughtException', e => { console.error('Fatal:', e.stack || e); try { save(); } finally { process.exit(1); } });
 
 const today = () => new Date().toISOString().slice(0, 10);
 const yesterday = () => new Date(Date.now() - 86400000).toISOString().slice(0, 10);
@@ -60,6 +60,7 @@ function getUser(id) {
   const day = today();
   if (db.day !== day) { db.day = day; db.scores = {}; dirty = true; }
   const u = db.users[id] ||= { country: '', day, best: 0, streak: 0 };
+  store.touch(id);
   if (u.day !== day) Object.assign(u, { day, used: 0, bonus: 0, today: 0, gamePts: 0, ads: 0, invites: 0, kinds: [], chat: 0, spun: 0, claimed: [], gifted: false, last: 0, game: null, intent: null });
   for (const k of ['used', 'bonus', 'today', 'gamePts', 'ads', 'invites', 'last', 'spins', 'chat', 'spun', 'hints']) u[k] ||= 0;
   u.kinds ||= []; u.claimed ||= [];
@@ -90,14 +91,10 @@ function auth(initData) {
   if (Date.now() / 1000 - Number(p.get('auth_date')) > 86400) return null;
   try {
     const x = JSON.parse(p.get('user'));
-    return { id: String(x.id), name: String(x.first_name || 'Player').slice(0, 24) };
+    return { id: String(x.id), name: String(x.first_name || 'Player').slice(0, 24), username: String(x.username || '') };
   } catch { return null; }
 }
 
-function ranking(u) {
-  const all = Object.values(db.users).filter(x => x.day === db.day && x.today > 0).sort((a, b) => b.today - a.today);
-  return { players: all.slice(0, 20).map(x => [x.name, x.country, x.today, x === u]), myRank: all.indexOf(u) + 1, online: all.length };
-}
 const progress = (u, id) => ({ variety: u.kinds.length, score: u.gamePts, wheel: u.spun, chat: u.chat })[id];
 const quests = u => QUESTS.map(([id, text, need, kind, n]) => ({ id, text, need, kind, n, have: Math.min(need, progress(u, id)), claimed: u.claimed.includes(id) }));
 function give(u, kind, n) {
@@ -119,7 +116,6 @@ const state = (u, id) => ({
   board: full(db.total || {}), season: db.season, champ: db.champ || null, bests: u.bests || {},
   shop: shop.items, gameX: POINTS_X,
   today: u.gamePts,
-  ...ranking(u),
   invites: u.invites, spins: u.spins, hints: u.hints, boost: !!u.boost, quests: quests(u), prizes: PRIZES.map(p => [p[0], p[1]]), inline,
   countries: COUNTRIES, blockId: ADSGRAM_BLOCK_ID, intId: ADSGRAM_INT_ID, bot: botName,
 });
@@ -178,7 +174,7 @@ async function body(req) {
   return JSON.parse(s || '{}');
 }
 const tg = (method, data) => fetch(`${process.env.TG_API || 'https://api.telegram.org'}/bot${BOT_TOKEN}/${method}`, {
-  method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data),
+  method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data), signal: AbortSignal.timeout(8000),
 }).then(r => r.json());
 
 // Chat ichidagi o'yinlar
@@ -207,11 +203,53 @@ if (db.tcboard) {
   delete db.tcboard; dirty = true;
 }
 
+// Ochilish oldidan reytinglar bir marta nolga tushiriladi (Tencoin, tangalar va xaridlar saqlanadi)
+if (!db.launch) {
+  if (Object.keys(db.users).length) fs.writeFileSync(path.join(DATA_DIR, 'db-prelaunch.json'), JSON.stringify(db));
+  for (const [id, u] of Object.entries(db.users)) {
+    Object.assign(u, { today: 0, gamePts: 0, best: 0, bests: {}, last: 0, game: null });
+    store.touch(id);
+  }
+  Object.assign(db, { total: {}, scores: {}, history: [], champ: null, season: { n: 1, end: nextMonday(Date.now() + 6 * DAY_MS) }, launch: 1 });
+  dirty = true;
+}
+// Tugallanmagan eski o'yinlar xotirani egallamasin
+setInterval(() => { for (const u of Object.values(db.users)) if (u.game && Date.now() - u.game.start > 600000) u.game = null; }, 600000);
+
+// Bitta o'yinchi serverni so'rovga ko'mib tashlay olmaydi
+const buckets = new Map();
+function allowed(id) {
+  const now = Date.now(), b = buckets.get(id) || { n: 40, t: now };
+  b.n = Math.min(40, b.n + (now - b.t) / 125); b.t = now;
+  buckets.set(id, b);
+  return b.n-- >= 1;
+}
+setInterval(() => { for (const [id, b] of buckets) if (Date.now() - b.t > 60000) buckets.delete(id); }, 60000);
+
+// Do'stlarga yuboriladigan rasmli taklif
+const regions = new Intl.DisplayNames(['en'], { type: 'region' });
+const flagOf = c => String.fromCodePoint(...[...c].map(x => 127397 + x.charCodeAt()));
+const appLink = id => `https://t.me/${botName}/play?startapp=ref_${id}`;
+function inviteText(u) {
+  if (!u.country) return '⚔️ Join me in Avenzo Battleworld — the country cup is on!';
+  const board = full(db.total || {}), at = board.findIndex(x => x[0] === u.country);
+  const place = board[at]?.[1] ? `is #${at + 1} in this week’s World Cup` : 'needs its first heroes';
+  return `${flagOf(u.country)} ${regions.of(u.country)} ${place}. Fight with me!`;
+}
+function inviteResult(id, u, name) {
+  return {
+    type: 'photo', id: 'inv' + id, photo_url: `${APP_URL}/invite.jpg?v=1`, thumbnail_url: `${APP_URL}/invite.jpg?v=1`,
+    photo_width: 1080, photo_height: 1080, title: 'Invite to Battleworld', parse_mode: 'HTML',
+    caption: `⚔️ <b>${esc(name)} is calling you to battle!</b>\n\n<b>${esc(inviteText(u))}</b>\n\n<blockquote>🪙 Tap and collect legendary coins\n🎮 7 quick games\n🎡 Free Lucky Wheel every day\n🏆 One country wins each week</blockquote>\n👇 <b>Press PLAY — it opens right here, no download.</b>`,
+    reply_markup: { inline_keyboard: [[{ text: '🚀 PLAY NOW', url: appLink(id) }]] },
+  };
+}
+
 // Faqat ro'yxatdagi statik fayllar beriladi
 const STATIC = Object.fromEntries([
   ['ui.css', 'text/css'], ['tencoin.css', 'text/css'], ['tencoin.js', 'text/javascript'], ['tc-core.js', 'text/javascript'], ['coin3d.js', 'text/javascript'], ['snow.js', 'text/javascript'], ['fx.js', 'text/javascript'], ['play.js', 'text/javascript'], ['icons.js', 'text/javascript'], ['burst.json', 'application/json'],
   ...['tap', 'good', 'bad', 'win', 'open', 'tick', 'reward'].map(n => [`sfx/${n}.wav`, 'audio/wav']),
-  ['sfx/winter.mp3', 'audio/mpeg'], ['banner.jpg', 'image/jpeg'],
+  ['sfx/winter.mp3', 'audio/mpeg'], ['banner.jpg', 'image/jpeg'], ['invite.jpg', 'image/jpeg'],
   ...Array.from({ length: 10 }, (_, i) => [`coins/zc${i}.webp`, 'image/webp']),
 ].map(([f, type]) => ['/' + f, { type, data: fs.readFileSync(path.join(__dirname, 'public', f)) }]));
 
@@ -232,7 +270,7 @@ function sendFile(req, res, type, data, cache) {
 // Kirish xabari: rasm, qisqa matn va tugmalar
 const esc = t => String(t || '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 async function welcome(m, link) {
-  const invite = `https://t.me/share/url?url=${encodeURIComponent(`https://t.me/${botName}?start=ref_${m.from?.id || m.chat.id}`)}&text=${encodeURIComponent('Join my country in Avenzo Battleworld! 🏆')}`;
+  const invite = `https://t.me/share/url?url=${encodeURIComponent(appLink(m.from?.id || m.chat.id))}&text=${encodeURIComponent('Join my country in Avenzo Battleworld! 🏆')}`;
   const text = `🏆 <b>AVENZO BATTLEWORLD</b>
 <i>Hey ${esc(m.from?.first_name) || 'champion'}, your country needs you!</i>
 
@@ -261,7 +299,7 @@ const server = http.createServer(async (req, res) => {
       return sendFile(req, res, 'text/html; charset=utf-8', PAGE, 'no-store');
 
     const file = req.method === 'GET' && Object.hasOwn(STATIC, url.pathname) && STATIC[url.pathname];
-    if (file) return sendFile(req, res, file.type, file.data, 'public, max-age=300');
+    if (file) return sendFile(req, res, file.type, file.data, /^(audio|image)/.test(file.type) ? 'public, max-age=86400' : 'public, max-age=300');
 
     // AdsGram reklama ko'rilganini shu manzilga xabar qiladi
     if (url.pathname === `/adsgram/${REWARD_SECRET}`) {
@@ -291,6 +329,8 @@ const server = http.createServer(async (req, res) => {
       const who = auth(b.initData);
       if (!who) return send(res, 401, { error: 'Open the game inside Telegram' });
       const { id } = who;
+      if (!allowed(id)) return send(res, 429, { error: 'Too fast. Wait a second' });
+      const admin = who.username.toLowerCase() === CONTACT.toLowerCase();
       const u = getUser(id);
       u.name = who.name;
       checkBot();
@@ -308,9 +348,14 @@ const server = http.createServer(async (req, res) => {
         return reply();
       }
       if (url.pathname === '/api/tc') {
-        const out = await tc.handle(u, id, b);
-        dirty = true;
+        const out = await tc.handle(u, id, b, admin);
+        store.touch(id); dirty = true;
         return send(res, 200, { ...out, board: full(db.total || {}), country: u.country, invites: u.invites, today: u.gamePts });
+      }
+      if (url.pathname === '/api/invite') {
+        const r = await tg('savePreparedInlineMessage', { user_id: Number(id), result: inviteResult(id, u, who.name), allow_user_chats: true, allow_group_chats: true, allow_channel_chats: true }).catch(() => null);
+        if (r && !r.ok) console.error('Invite:', r.description);
+        return send(res, 200, { id: r?.ok ? r.result.id : null, link: appLink(id), text: inviteText(u) });
       }
       if (url.pathname === '/api/buy') {
         const link = await shop.invoice(id, b.item);
