@@ -22,6 +22,18 @@
     if (cls !== 'mini') { const shine = h('i', 'shine'); shine.style.webkitMaskImage = shine.style.maskImage = `url(${src})`; box.append(shine); }
     return box;
   }
+  // Bosish ekranida barmoqni sursa tanga aylanadi, bosish esa hisoblanaveradi
+  function turnable(c) {
+    let id = null, x = 0, y = 0, moved = false;
+    c.addEventListener('pointerdown', e => { if (id === null) { id = e.pointerId; x = e.clientX; y = e.clientY; moved = false; } });
+    c.addEventListener('pointermove', e => {
+      if (e.pointerId !== id) return;
+      if (!moved && Math.hypot(e.clientX - x, e.clientY - y) < 14) return;
+      if (!moved) { moved = true; try { c.setPointerCapture(id); } catch {} }
+      window.Coin3D?.grab((e.clientX - x) * .016, (e.clientY - y) * .016); x = e.clientX; y = e.clientY;
+    });
+    for (const n of ['pointerup', 'pointercancel']) c.addEventListener(n, e => { if (e.pointerId === id) id = null; });
+  }
   // Katta tanga 3D ko'rinishda; WebGL bo'lmasa rasm qoladi
   function live3d(box, i, mode) { queueMicrotask(() => window.Coin3D?.mount(box, i, mode, GLOW[i], TC.SKINS[i][0])); return box; }
 
@@ -176,10 +188,11 @@
       burst.style.borderColor = GLOW[S.skin];
       const c = h('div', 'tc-coin', burst, tilt);
       c.onpointerdown = hit;
+      turnable(c);
       const bar = h('i'), energy = h('b'), note = h('p', 'tc-note'), cm = h('i');
       live = { coin: c, tilt, burst, bar, energy, note, combo: cm };
       queueMicrotask(meter);
-      return [note, h('div', 'tc-thin', cm), h('div', 'tc-stage', c), h('div', 'tc-energy', h('span', '', icon('bolt'), ' ', energy), h('small', '', TC.SKINS[S.skin][0])), h('div', 'tc-bar', bar)];
+      return [note, h('div', 'tc-thin', cm), h('div', 'tc-stage', c), h('div', 'tc-energy', h('span', '', icon('bolt'), ' ', energy), h('small', '', TC.SKINS[S.skin][0] + ' · swipe to turn')), h('div', 'tc-bar', bar)];
     },
     boosts() {
       const free = (name, info, ic, k) => row(ic, name, `${info} · ${S[k]} left`, S[k]

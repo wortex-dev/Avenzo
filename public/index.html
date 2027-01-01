@@ -26,7 +26,6 @@
   <p class="call">Your country needs you this week.</p>
   <button class="btn main" id="enter">Enter the battle</button>
 </div>
-<div class="snow" aria-hidden="true"><i></i><i></i></div>
 <main>
   <header>
     <div class="logo"><span data-i="gem"></span><p><small>AVENZO</small>Battleworld</p></div>
@@ -55,7 +54,7 @@
     <p id="plays" class="center"></p>
     <div class="promos">
       <button id="gowheel" class="promo wheel"><span data-i="wheel"></span><b>Lucky Wheel<small id="spinsleft"></small></b></button>
-      <button id="chatplay" class="promo chat"><span data-i="chat"></span><b>Play in a chat<small>Quiz race with friends</small></b></button>
+      <button id="chatplay" class="promo chat"><span data-i="chat"></span><b>Play in a chat<small>5 party games</small></b></button>
     </div>
     <div id="tiles"></div>
     <button class="bizcard"><span data-i="horn"></span><b>Battleworld Business<small>Promote your channel or brand</small></b></button>
@@ -98,6 +97,17 @@
     <div class="biz"><span data-i="sparkle"></span><p><b>Custom work</b>A branded coin or quiz questions about your product.</p></div>
     <button class="btn main" id="bizcontact"></button>
     <p class="sub">Price and dates are agreed in the chat.</p>
+  </section>
+
+  <section id="chats" hidden>
+    <div class="gamebar"><button class="pill" id="chatsback"><span data-i="back"></span> Back</button></div>
+    <h2 class="big center">Party games for your chat</h2>
+    <p class="sub">Pick one, choose a chat, and everyone plays right there.</p>
+    <button class="chatcard" data-q="race"><span>🧠</span><div><b>Meme Quiz Race</b><small>Fastest correct answer wins</small></div></button>
+    <button class="chatcard" data-q="rather"><span>🤔</span><div><b>Would You Rather</b><small>Painful choices, live votes</small></div></button>
+    <button class="chatcard" data-q="likely"><span>👉</span><div><b>Most Likely To</b><small>Vote for the guilty friend</small></div></button>
+    <button class="chatcard" data-q="dice"><span>🎲</span><div><b>Dice Battle</b><small>Roll once. Lowest gets roasted</small></div></button>
+    <button class="chatcard" data-q="know"><span>💞</span><div><b>How well do you know me?</b><small>You answer, friends guess</small></div></button>
   </section>
 
   <section id="wheel" hidden>
@@ -156,5 +166,6 @@
 <script defer src="/tc-core.js"></script>
 <script defer src="/coin3d.js"></script>
 <script defer src="/tencoin.js"></script>
+<script defer src="/snow.js"></script>
 </body>
 </html>

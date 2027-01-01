@@ -209,7 +209,7 @@ if (db.tcboard) {
 
 // Faqat ro'yxatdagi statik fayllar beriladi
 const STATIC = Object.fromEntries([
-  ['ui.css', 'text/css'], ['tencoin.css', 'text/css'], ['tencoin.js', 'text/javascript'], ['tc-core.js', 'text/javascript'], ['coin3d.js', 'text/javascript'], ['fx.js', 'text/javascript'], ['play.js', 'text/javascript'], ['icons.js', 'text/javascript'], ['burst.json', 'application/json'],
+  ['ui.css', 'text/css'], ['tencoin.css', 'text/css'], ['tencoin.js', 'text/javascript'], ['tc-core.js', 'text/javascript'], ['coin3d.js', 'text/javascript'], ['snow.js', 'text/javascript'], ['fx.js', 'text/javascript'], ['play.js', 'text/javascript'], ['icons.js', 'text/javascript'], ['burst.json', 'application/json'],
   ...['tap', 'good', 'bad', 'win', 'open', 'tick', 'reward'].map(n => [`sfx/${n}.wav`, 'audio/wav']),
   ['sfx/winter.mp3', 'audio/mpeg'], ['banner.jpg', 'image/jpeg'],
   ...Array.from({ length: 10 }, (_, i) => [`coins/zc${i}.webp`, 'image/webp']),

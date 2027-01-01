@@ -18,7 +18,7 @@ document.querySelectorAll('[data-i]').forEach(e => e.append(icon(e.dataset.i)));
 
 const GAMES = [
   { id: 'catch', icon: 'gift', name: 'Gift Catch', info: 'Catch gifts, dodge bombs', hint: 'Catch the gifts. Stay away from bombs.' },
-  { id: 'quiz', icon: 'brain', name: 'Brain Quiz', info: 'Logic and world', hint: '8 questions. 15 points each.' },
+  { id: 'quiz', icon: 'brain', name: 'Meme Quiz', info: 'Trick questions', hint: 'Read twice. Trust nobody. 15 points each.' },
   { id: 'math', icon: 'bolt', name: 'Math Rush', info: 'Think fast', hint: 'Right +2, wrong −1.' },
   { id: 'memory', icon: 'snow', name: 'Ice Memory', info: 'Find the pairs', hint: 'Find all 8 pairs. Faster means more points.' },
   { id: 'lights', icon: 'bell', name: 'Light Code', info: 'Repeat the lights', hint: 'Watch the lights, then repeat them.' },
@@ -143,9 +143,11 @@ $('bizback').onclick = () => go('home');
 $('bizcontact').onclick = () => { const url = `https://t.me/${me.contact}`; try { tg.openTelegramLink(url); } catch { open(url); } };
 $('gowheel').onclick = () => { view('wheel'); render(me); };
 $('wheelback').onclick = () => go('home');
-$('chatplay').onclick = () => {
+$('chatplay').onclick = () => { view('chats'); $('chats').scrollTop = 0; };
+$('chatsback').onclick = () => go('home');
+for (const b of document.querySelectorAll('.chatcard')) b.onclick = () => {
   if (!me.inline) { toast('Chat games are being switched on. Invite a friend for now.'); return; }
-  try { tg.switchInlineQuery('', ['users', 'groups', 'channels']); }
+  try { tg.switchInlineQuery(b.dataset.q, ['users', 'groups', 'channels']); }
   catch { toast(`Type @${me.bot} in any chat to play.`); }
 };
 
@@ -244,13 +246,14 @@ const run = {
     return taps;
   },
   async quiz(d) {
-    const c = clock(d.duration);
-    let right = 0;
+    const c = clock(d.duration), marks = [];
+    let right = 0, streak = 0;
+    const say = list => list[Math.floor(Math.random() * list.length)];
     for (const [n, q] of d.questions.entries()) {
       if (!c.live()) break;
       let pick;
       const picked = new Promise(r => pick = r);
-      const opts = q.options.map((o, i) => { const b = el('button', 'opt', o); b.onclick = () => pick(i); return b; });
+      const opts = q.options.map((o, i) => { const b = el('button', 'opt', el('kbd', '', 'ABCD'[i]), el('span', '', o)); b.onclick = () => pick(i); return b; });
       const half = el('button', 'hintbtn', `50/50 hint (${me.hints})`);
       half.hidden = !me.hints;
       half.onclick = async () => {
@@ -258,16 +261,21 @@ const run = {
         try { const s = await api('hint'); me = s; s.remove.forEach(k => { opts[k].disabled = true; opts[k].classList.add('gone'); }); half.hidden = true; }
         catch (e) { fail(e); }
       };
-      const flagq = /^[A-Z]{2}$/.test(q.q);
-      $('stage').replaceChildren(el('div', 'qa', el('p', 'count', `Question ${n + 1} of ${d.questions.length}`), el('p', flagq ? 'q flagq' : 'q', flagq ? fl(q.q) : q.q), ...opts, half));
+      const flagq = /^[A-Z]{2}$/.test(q.q), react = el('p', 'react');
+      const dots = el('div', 'dots', ...d.questions.map((_, k) => el('i', marks[k] || (k === n ? 'now' : ''))));
+      $('stage').replaceChildren(el('div', 'qa', dots, el('p', flagq ? 'q flagq' : 'q', flagq ? fl(q.q) : q.q), ...opts, react, half));
       const i = await Promise.race([picked, c.end]);
       if (i === undefined || quit) break;
       opts.forEach(b => b.disabled = true);
       const { correct } = await api('answer', { choice: i });
       opts[correct].classList.add('yes');
-      if (i === correct) { right++; sfx('good'); } else { opts[i].classList.add('no'); sfx('bad'); buzz(true); }
+      const ok = i === correct;
+      marks[n] = ok ? 'ok' : 'bad';
+      if (ok) { right++; streak++; sfx('good'); } else { streak = 0; opts[i].classList.add('no'); sfx('bad'); buzz(true); }
+      react.textContent = ok ? (streak >= 3 ? `🔥 ${streak} in a row. Touch grass later` : say(['🧠 Big brain', '😎 Too easy for you', '🗿 Gigachad answer', '✨ Main character energy', '📈 Stonks']))
+        : say(['💀 Skill issue', '🤡 You fell for it', '😭 Bro, read again', '📉 Not stonks', '🫠 This is fine. Totally fine']);
       points(right * 5);
-      await wait(800);
+      await wait(1100);
     }
     c.stop();
     return null;

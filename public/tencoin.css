@@ -75,3 +75,6 @@ button:active{transform:scale(.95)}
 /* Yangi yil ranglari */
 #tc{background:radial-gradient(70% 45% at 100% 40%,#8f1d3f99,#0000 70%),radial-gradient(75% 45% at 0 90%,#0f6b4a99,#0000 70%),radial-gradient(90% 50% at 40% 0,#2d3f9ecc,#0000 75%),#0a0f24}
 .tc-nav{background:#141c3e}.tc-card{background:#161d42;border-color:#ffffff44}
+
+/* Tanga ostidagi soya: havoda turgandek */
+.tc-coin::after{content:"";position:absolute;left:14%;right:14%;bottom:-11%;height:9%;border-radius:50%;background:radial-gradient(closest-side,#000c,#0000);pointer-events:none}

@@ -27,6 +27,9 @@
       float dx=d.x-look*eye;dx=dx/(1.0+(wide-1.0)*.6*smoothstep(.2,.0,abs(dx)));
       w=mix(uv,vec2(dx,d.y)*.5+.5,eye);}
     vec3 c=texture2D(front,w).rgb;
+    // tiniqlashtirish
+    vec2 px=vec2(1.0/512.0,0.0);
+    c+=(c*4.0-texture2D(front,w+px).rgb-texture2D(front,w-px).rgb-texture2D(front,w+px.yx).rgb-texture2D(front,w-px.yx).rgb)*.32;
     if(type==0.0||type==4.0){float sp=type==4.0?2.4:1.0;float arm=pow(.5+.5*sin(a*3.0-t*1.4*sp+r*15.0),3.0);
       c+=glow*arm*noise(d*7.0+t*.3)*.55*free;c+=spark(d+vec2(t*.01,0),11.0)*free;}
     else if(type==1.0){float k=noise(d*6.0+vec2(t*.5,-t*.3))*noise(d*9.0-t*.4);c+=vec3(.3,.75,1.0)*pow(k*1.9,3.0)*.8*free;c+=spark(d,9.0)*free;}
@@ -59,10 +62,19 @@
       float hx=vPart<.5?lum(texture2D(front,uv+vec2(e,0)).rgb)-lum(texture2D(front,uv-vec2(e,0)).rgb):lum(texture2D(back,uv+vec2(e,0)).rgb)-lum(texture2D(back,uv-vec2(e,0)).rgb);
       float hy=vPart<.5?lum(texture2D(front,uv+vec2(0,e)).rgb)-lum(texture2D(front,uv-vec2(0,e)).rgb):lum(texture2D(back,uv+vec2(0,e)).rgb)-lum(texture2D(back,uv-vec2(0,e)).rgb);
       vec3 local=vec3((vPart<.5?-1.0:1.0)*hx*1.3,hy*1.3,vPart<.5?1.0:-1.0);
+      // chetdagi qiya gardish
+      vec2 q=(uv-.5)*2.0;float bev=smoothstep(.91,1.0,length(q));
+      local.xy+=vec2((vPart<.5?1.0:-1.0)*q.x,-q.y)*bev*1.5;
       n=normalize(vRot*local);
       float dif=max(dot(n,L),0.0);
       shine=pow(max(dot(n,normalize(L+V)),0.0),28.0)*(.25+lum(base)*.75);
-      c=base*(.55+.62*dif)+vec3(1.0,.93,.72)*shine*.55;
+      c=base*(.52+.66*dif)+vec3(1.0,.93,.72)*shine*.6;
+      // metallda atrof aks etadi
+      vec3 rf=reflect(-V,n);
+      float env=smoothstep(.25,.9,.5+.5*sin(rf.x*5.0+rf.y*3.0+t*.5))*.6+smoothstep(.55,1.0,rf.y)*.8;
+      float metal=smoothstep(.12,.4,base.r-base.b)+bev;
+      c+=mix(base,vec3(1.0,.9,.6),.5)*env*min(metal,1.0)*.3;
+      c=(c-.5)*1.08+.5;
     }else{
       float ridge=.5+.5*sin(vUv.x*6.2832*120.0);
       float dif=max(dot(n,L),0.0);
@@ -116,7 +128,7 @@
   canvas.className = 'coin-gl';
   let gl, U, count, skin = -1, mode = 'tap', box = null, raf = 0, dead = false;
   const tex = [], images = {};
-  let yaw = 0, pitch = 0, vy = 0, vx = 0, drag = null, touched = 0, last = 0;
+  let yaw = 0, pitch = 0, vy = 0, vx = 0, drag = null, touched = 0, last = 0, held = 0;
 
   function init() {
     if (gl || dead) return !!gl;
@@ -150,16 +162,17 @@
     raf = 0;
     if (!gl || !box?.isConnected || !box.offsetParent) return;
     const dt = Math.min(.05, (now - last) / 1000 || .016); last = now;
-    const px = Math.round(canvas.clientWidth * Math.min(2, devicePixelRatio || 1));
+    const px = Math.round(canvas.clientWidth * Math.min(3, devicePixelRatio || 1));
     if (px && canvas.width !== px) { canvas.width = canvas.height = px; gl.viewport(0, 0, px, px); }
     if (mode === 'turn') {
       if (!drag) {
         yaw += vy * dt; pitch += vx * dt; vy *= .94; vx *= .94;
         if (now - touched > 2200) { yaw += .7 * dt; pitch += (Math.sin(now / 1400) * .22 - Math.sin(pitch)) * dt; }
       }
-    } else {
-      // Bosish ekrani: tanga tik turadi, faqat bosilganda egilib qaytadi
-      vy += (-yaw * 220 - vy * 17) * dt; vx += (-pitch * 220 - vx * 17) * dt;
+    } else if (now - held > 1400) {
+      // Bosish ekrani: tanga tik turadi; bosilsa egilib, aylantirilsa biroz turib qaytadi
+      const ty = Math.round(yaw / 6.2831853) * 6.2831853, tx = Math.round(pitch / 6.2831853) * 6.2831853;
+      vy += ((ty - yaw) * 160 - vy * 18) * dt; vx += ((tx - pitch) * 160 - vx * 18) * dt;
       yaw += vy * dt; pitch += vx * dt;
     }
     const cy = Math.cos(yaw), sy = Math.sin(yaw), cx = Math.cos(pitch), sx = Math.sin(pitch);
@@ -184,7 +197,7 @@
 
   function mount(target, i, how, color, name) {
     if (!init()) return false;
-    box = target; mode = how; yaw = pitch = vy = vx = 0; drag = null; touched = 0;
+    box = target; mode = how; yaw = pitch = vy = vx = 0; drag = null; touched = 0; held = -1e9;
     if (how === 'turn') { yaw = -.5; pitch = .15; }
     const show = img => {
       if (box !== target || !gl) return;
@@ -197,6 +210,7 @@
     return true;
   }
   // Bosilgan tomonga egilish
-  const kick = (x, y) => { vy += x * 4.2; vx += y * 4.2; };
-  window.Coin3D = { mount, kick };
+  const kick = (x, y) => { if (performance.now() - held > 1400) { vy += x * 4.2; vx += y * 4.2; } };
+  const grab = (dx, dy) => { yaw += dx; pitch += dy; vy = vx = 0; held = performance.now(); };
+  window.Coin3D = { mount, kick, grab };
 })();
