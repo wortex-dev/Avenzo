@@ -108,10 +108,14 @@ function render(s) {
 }
 const PRIZE = (k, n) => ({ points: `+${n} pts`, plays: `+${n} play${n > 1 ? 's' : ''}`, hints: `${n} hints`, spins: `+${n} spin`, shield: 'Shield', boost: 'x2 boost' })[k];
 function renderQuests(s) {
-  $('quests').replaceChildren(...s.quests.map(q => {
+  // Olsa bo'ladigani tepada, keyin qimmatrog'i, olingani pastda
+  const worth = q => (q.claimed ? -1000 : q.have >= q.need ? 1000 : 0) + ({ plays: 30, spins: 20, hints: 5 }[q.kind] || 0) * q.n;
+  const count = s.quests.filter(q => q.have >= q.need && !q.claimed).length, tabBtn = $('rewseg').children[1];
+  tabBtn.replaceChildren('Quests', ...(count ? [el('em', '', String(count))] : []));
+  $('quests').replaceChildren(...[...s.quests].sort((a, b) => worth(b) - worth(a)).map(q => {
     const ready = q.have >= q.need && !q.claimed;
     const bar = el('i'); bar.style.width = q.have / q.need * 100 + '%';
-    const b = el('button', 'claim', q.claimed ? icon('check') : ready ? 'Claim' : PRIZE(q.kind, q.n));
+    const b = el('button', ready ? 'claim can' : 'claim', q.claimed ? icon('check') : ready ? 'Claim' : PRIZE(q.kind, q.n));
     b.disabled = !ready;
     b.onclick = () => api('claim', { id: q.id }).then(s => { render(s); sfx('reward'); toast(`Reward: ${PRIZE(q.kind, q.n)}`); }).catch(fail);
     return el('div', 'quest' + (ready ? ' ready' : ''), el('div', '', el('b', '', q.text), el('small', '', `${q.have}/${q.need}`), el('span', 'track', bar)), b);
@@ -477,7 +481,7 @@ $('search').oninput = () => {
 };
 $('music').onclick = () => FX.toggleMusic();
 function renderShop(s) {
-  $('shop').replaceChildren(...s.shop.map(([id, name, info, price]) => {
+  $('shop').replaceChildren(...[...s.shop].sort((a, b) => b[3] - a[3]).map(([id, name, info, price]) => {
     const b = el('button', 'claim', `${price} ★`);
     b.onclick = async () => {
       b.disabled = true;
@@ -490,6 +494,10 @@ function renderShop(s) {
     return el('div', 'quest shopitem', el('div', '', el('b', '', name), el('small', '', info)), b);
   }));
 }
+for (const b of $('rewseg').children) b.onclick = () => {
+  for (const o of $('rewseg').children) { o.setAttribute('aria-selected', o === b); $(o.dataset.p).hidden = o !== b; }
+  $('rewards').scrollTop = 0;
+};
 $('rankcard').onclick = () => go('ranking');
 $('ad').onclick = () => watch('play', 'You got +1 play');
 $('gift').onclick = () => watch('gift', 'Gift opened: extra plays added');

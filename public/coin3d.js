@@ -162,7 +162,7 @@
     raf = 0;
     if (!gl || !box?.isConnected || !box.offsetParent) return;
     const dt = Math.min(.05, (now - last) / 1000 || .016); last = now;
-    const px = Math.round(canvas.clientWidth * Math.min(3, devicePixelRatio || 1));
+    const px = Math.round(canvas.clientWidth * Math.min(2, devicePixelRatio || 1));
     if (px && canvas.width !== px) { canvas.width = canvas.height = px; gl.viewport(0, 0, px, px); }
     if (mode === 'turn') {
       if (!drag) {
@@ -171,7 +171,9 @@
       }
     } else if (now - held > 1400) {
       // Bosish ekrani: tanga tik turadi; bosilsa egilib, aylantirilsa biroz turib qaytadi
-      const ty = Math.round(yaw / 6.2831853) * 6.2831853, tx = Math.round(pitch / 6.2831853) * 6.2831853;
+      // Tinch turganda ham tirik: sekin chayqalib turadi
+      const live = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1;
+      const ty = Math.round(yaw / 6.2831853) * 6.2831853 + live * Math.sin(now / 760) * .3, tx = Math.round(pitch / 6.2831853) * 6.2831853 + live * Math.sin(now / 1130) * .13;
       vy += ((ty - yaw) * 160 - vy * 18) * dt; vx += ((tx - pitch) * 160 - vx * 18) * dt;
       yaw += vy * dt; pitch += vx * dt;
     }

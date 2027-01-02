@@ -63,7 +63,7 @@
     return f;
   }
   function size() {
-    D = Math.min(1.5, devicePixelRatio || 1); W = innerWidth; H = innerHeight;
+    D = 1; W = innerWidth; H = innerHeight;
     cv.width = W * D; cv.height = H * D; x.setTransform(D, 0, 0, D, 0, 0);
     const n = Math.min(weak ? 80 : 160, Math.round(W * H / 2400));
     flakes.length = 0; for (let i = 0; i < n; i++) flakes.push(spawn({}));
@@ -88,7 +88,7 @@
       const n = Math.ceil(r.width / STEP) + 1;
       if (!h || h.length !== n) piles.set(t.e, h = new Float32Array(n));
       out.push({ ...t, r, h });
-      if (out.length === 22) break;
+      if (out.length === (weak ? 5 : 10)) break;
     }
     return out;
   }
@@ -134,7 +134,8 @@
     const dt = Math.min(.08, (now - last) / 1000); last = now;
     if (now - scanned > 600) { scanned = now; scan(); }
     // Shamol to'lqini: ba'zan kuchayib, qorni uchirib o'tadi
-    const list = visible(), wind = Math.sin(now / 5200) * 14 + Math.max(0, Math.sin(now / 3100)) ** 6 * 38;
+    // Ro'yxat aylantirilayotganda qor uyumlari chizilmaydi: silliq bo'lishi uchun
+    const list = now - scrolled < 220 ? [] : visible(), wind = Math.sin(now / 5200) * 14 + Math.max(0, Math.sin(now / 3100)) ** 6 * 38;
     x.clearRect(0, 0, W, H);
     // Sekin-asta tabiiy to'planish
     for (const t of list) for (let k = 0; k < Math.ceil(t.r.width / 110); k++) if (R() < .5) add(t, R() * t.r.width, .55 + R() * .6, 4);
@@ -175,6 +176,8 @@
       h.fill(0);
     }
   }, { passive: true });
+  let scrolled = -1e9;
+  document.addEventListener('scroll', () => { scrolled = performance.now(); }, { passive: true, capture: true });
   addEventListener('resize', size);
   size(); requestAnimationFrame(frame);
 })();

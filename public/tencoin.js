@@ -53,8 +53,12 @@
     return queue = queue.then(async () => {
       const n = pending; pending = 0;
       try {
-        const r = await fetch('/api/tc', { method: 'POST', body: JSON.stringify({ initData: tg?.initData, op, n, old: ready ? 0 : oldBalance(), ...data }) });
-        const j = await r.json();
+        const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 9000);
+        let r, j;
+        try {
+          r = await fetch('/api/tc', { method: 'POST', body: JSON.stringify({ initData: tg?.initData, op, n, old: ready ? 0 : oldBalance(), ...data }), signal: stop.signal });
+          j = await r.json();
+        } finally { clearTimeout(timer); }
         if (!r.ok) throw new Error(j.error);
         skew = j.now - Date.now(); info = j; S = j.tc; ready = true;
         for (let i = 0; i < pending; i++) TC.tap(S, now());
@@ -107,6 +111,16 @@
     leagueEl.textContent = LEAGUES[TC.league(S)][0] + ' league';
     soundBtn.replaceChildren(icon(muted ? 'belloff' : 'bell'));
     const hero = q('#tc-herobal'); if (hero) hero.textContent = money();
+  }
+  // Bo'limlar: tanlangani eslab qolinadi
+  const picked = {};
+  function seg(key, groups) {
+    picked[key] ??= 0;
+    const panels = groups.map(g => h('div', 'panel', ...g[1]));
+    const bar = h('div', 'seg', ...groups.map(([name, , count], i) => btn('', () => { picked[key] = i; sync(); body.scrollTop = 0; }, name, ...(count ? [h('em', '', String(count))] : []))));
+    const sync = () => { panels.forEach((p, i) => p.hidden = i !== picked[key]); [...bar.children].forEach((b, i) => b.setAttribute('aria-selected', i === picked[key])); };
+    sync();
+    return [bar, ...panels];
   }
   function show(id) {
     tab = id; live = {};
@@ -172,7 +186,7 @@
 
   /* ---------- Sahifalar ---------- */
   const row = (ic, title, info, action, extra = '') => h('div', 'tc-row ' + extra, h('span', 'tc-ic', icon(ic)), h('div', '', h('b', '', title), h('small', '', info)), action);
-  const act = (text, fn, off) => { const b = btn('claim', fn, text); b.disabled = !!off; return b; };
+  const act = (text, fn, off) => { const b = btn(text === 'Done' ? 'claim' : /^Claim/.test(text) ? 'claim can' : 'claim', fn, text); b.disabled = !!off; return b; };
   const title = t => h('h3', '', t);
   const viaAd = key => window.watch?.('tc' + key, 'Boost added').then(ok => { if (ok) act2('sync'); });
   const useBoost = async key => {
@@ -187,7 +201,8 @@
     tap() {
       const tilt = live3d(coinBox(S.skin, 'big'), S.skin, 'tap'), burst = h('i', 'tc-burst');
       burst.style.borderColor = GLOW[S.skin];
-      const c = h('div', 'tc-coin', burst, tilt);
+      const rays = h('i', 'tc-rays'); rays.style.setProperty('--ray', GLOW[S.skin]);
+      const c = h('div', 'tc-coin', rays, burst, tilt, h('div', 'tc-orbit', h('b', '', '✦'), h('b', '', '✦'), h('b', '', '✦')));
       c.onpointerdown = hit;
       turnable(c);
       const bar = h('i'), energy = h('b'), note = h('p', 'tc-note'), cm = h('i');
@@ -199,15 +214,17 @@
       const free = (name, info, ic, k) => row(ic, name, `${info} · ${S[k]} left`, S[k]
         ? act('Use', () => useBoost(k))
         : act('Watch ad', () => viaAd(k)));
-      return [title('Free daily boosts'),
-        free('Full Energy', 'Refill to 100%', 'bolt', 'full'),
-        free('Turbo Rocket', '20s of x5, no energy used', 'rocket', 'turbo'),
-        ...(S.rocket ? [btn('btn main', () => { show('tap'); flyRocket(); }, 'Launch your rocket')] : []),
-        title('Upgrades'),
-        ...BOOSTS.map(b => {
+      return seg('boosts', [
+        ['Free boosts', [
+          free('Turbo Rocket', '20s of x5, no energy used', 'rocket', 'turbo'),
+          free('Full Energy', 'Refill to 100%', 'bolt', 'full'),
+          ...(S.rocket ? [btn('btn main', () => { show('tap'); flyRocket(); }, 'Launch your rocket')] : [])]],
+        // Hozir olsa bo'ladiganlari tepada, kuchlisi birinchi
+        ['Upgrades', [...BOOSTS].sort((x, y) => (S.lv[x[0]] >= 20) - (S.lv[y[0]] >= 20) || (S.bal >= TC.cost(S, y)) - (S.bal >= TC.cost(S, x)) || TC.cost(S, y) - TC.cost(S, x)).map(b => {
           const lv = S.lv[b[0]], max = lv >= 20, price = TC.cost(S, b);
           return row(b[5], `${b[1]} · Lv ${lv}`, b[2], act(max ? 'MAX' : short(price), () => { hap('heavy'); act2('buy', { key: b[0] }); }, max || S.bal < price));
-        })];
+        })],
+      ]);
     },
     tasks() {
       const claimedToday = S.claimed === S.day, yesterday = S.claimed === new Date(now() - 864e5).toISOString().slice(0, 10);
@@ -215,7 +232,9 @@
       const days = h('div', 'tc-days', ...STREAK.map((n, i) => h('span', i < (claimedToday ? next : next - 1) ? 'got' : i === next - 1 ? 'now' : '', h('small', '', 'Day ' + (i + 1)), h('b', '', short(n)))));
       const claim = btn('btn main', () => { hap('medium'); act2('streak'); }, claimedToday ? 'Come back tomorrow' : `Claim day ${next}`);
       claim.disabled = claimedToday;
-      const task = (id, ic, name, text, n, done, action) => row(ic, name, `${text} · +${short(n)}`, done ? act('Done', null, true) : action);
+      // Tartib: avval olsa bo'ladigani, keyin katta mukofot, bajarilgani eng pastda
+      const task = (id, ic, name, text, n, done, action) => Object.assign(row(ic, name, `${text} · +${short(n)}`, done ? act('Done', null, true) : action, done ? 'finished' : ''), { rank: (done ? -1e9 : 0) + (!done && action.classList?.contains('can') && !action.disabled ? 1e8 : 0) + n });
+      const ordered = list => list.sort((a, b) => b.rank - a.rank);
       const claimBtn = (id, ok = true) => act('Claim', () => act2('task', { key: id }), !ok);
       // Kanal va hamkor bot: avval ochiladi, keyin tekshiriladi
       const channel = h('div', 'tc-two', act('Join', () => openLink('https://t.me/alterarena')), act('Check', () => act2('task', { key: 'channel' })));
@@ -225,21 +244,24 @@
         const check = btn('claim', () => act2('sptask', { key: t.id }), t.channel ? 'Check' : 'Claim');
         return task('sp' + t.id, t.channel ? 'send' : 'rocket', t.title, 'Sponsored', t.reward, t.done, h('div', 'tc-two', open, check));
       });
-      return [...(sponsors.length ? [title('Sponsored'), ...sponsors] : []), title('Partner tasks'),
+      const social = ordered([...sponsors,
         task('channel', 'send', 'Join Alter Arena channel', '@alterarena', 5000, S.once.channel, channel),
         task('partner', 'rocket', 'Try Alter Arena bot', '@alterarenabot', 3000, S.once.partner, partner),
-        title('Daily streak'), days, claim,
-        title('Tasks'),
+        task('share', 'send', 'Share the game', 'Send it to a friend, once', 2000, S.once.share, S.once.shareAt ? claimBtn('share') : act('Go', async () => { window.tcShare?.(); await act2('open', { key: 'share' }); }))]);
+      const daily = ordered([
         task('taps', 'gold', 'Tap 1,000 times today', `${fmt(Math.min(S.dayTaps, 1000))}/1,000`, 5000, S.done.taps, claimBtn('taps', S.dayTaps >= 1000)),
-        task('battle', 'pad', 'Score in a Battleworld game', 'Play any game today', 3000, S.done.battle, info.today > 0 ? claimBtn('battle') : act('Go', () => close())),
-        task('share', 'send', 'Share the game', 'Send it to a friend, once', 2000, S.once.share, S.once.shareAt ? claimBtn('share') : act('Go', async () => { window.tcShare?.(); await act2('open', { key: 'share' }); })),
-      ];
+        task('battle', 'pad', 'Score in a Battleworld game', 'Play any game today', 3000, S.done.battle, info.today > 0 ? claimBtn('battle') : act('Go', () => close()))]);
+      const ready = list => list.filter(r => r.rank >= 1e7).length;
+      return seg('tasks', [
+        ['Daily', [title('Daily streak · up to ' + short(Math.max(...STREAK))), days, claim, title('Today'), ...daily], ready(daily) + (claimedToday ? 0 : 1)],
+        ['Earn more', social, ready(social)],
+      ]);
     },
     league() {
       const at = TC.league(S), next = LEAGUES[at + 1];
       const bar = h('i'); bar.style.transform = `scaleX(${next ? (S.total - LEAGUES[at][1]) / (next[1] - LEAGUES[at][1]) : 1})`;
       return [h('h2', 'big center', LEAGUES[at][0] + ' league'), h('p', 'sub', next ? `${fmt(next[1] - S.total)} more to ${next[0]}` : 'You reached the top league'), h('div', 'tc-bar', bar),
-        ...LEAGUES.map(([name, n], i) => row(i > 3 ? 'gem' : 'cup', name, `From ${fmt(n)} Tencoin`, i <= at ? h('span', 'tc-ok', icon('check')) : h('span'), i === at ? 'now' : '')),
+        ...LEAGUES.map(([name, n], i) => row(i > 3 ? 'gem' : 'cup', name, `From ${fmt(n)} Tencoin`, i <= at ? h('span', 'tc-ok', icon('check')) : h('span'), i === at ? 'now' : '')).reverse(),
         h('p', 'sub', 'Tencoin is an in-game score. It is not money or cryptocurrency.'),
         title('Your stats'),
         row('gold', 'Collected in total', fmt(S.total), h('span')), row('fire', 'Total taps', fmt(S.taps), h('span')), row('phone', 'Auto-Tap per hour', fmt(TC.botRate(S) * 3600), h('span'))];
@@ -294,9 +316,9 @@
         const b = btn('btn main', async () => { hap('heavy'); if (await send('skin', { i })) { head(); show('skins'); } }, S.skin === i ? 'Selected' : mine ? 'Use this coin' : `Buy for ${fmt(price)}`);
         b.disabled = S.skin === i || (!mine && S.bal < price);
         info.replaceChildren(h('b', '', name), h('div', 'tc-powers', ...powers(i).map(p => h('span', '', p))), b);
-        [...grid.children].forEach((c, k) => c.setAttribute('aria-pressed', k === at));
+        [...grid.children].forEach(c => c.setAttribute('aria-pressed', +c.dataset.i === at));
       };
-      grid.append(...TC.SKINS.map((s, i) => btn(S.owned.includes(i) ? 'owned' : '', () => pick(i), coinBox(i, 'mini'), h('small', '', S.owned.includes(i) ? 'Owned' : short(s[1])))));
+      grid.append(...TC.SKINS.map((s, i) => { const b = btn(S.owned.includes(i) ? 'owned' : '', () => pick(i), coinBox(i, 'mini'), h('small', '', S.owned.includes(i) ? 'Owned' : short(s[1]))); b.dataset.i = i; return b; }).reverse());
       pick(at);
       return [stage, info, grid];
     },

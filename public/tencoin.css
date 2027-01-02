@@ -86,3 +86,14 @@ button:active{transform:scale(.95)}
 .tc-chips button:disabled{opacity:.45}
 #tc .tc-nav button[aria-current=true]{background:linear-gradient(180deg,#fff0a8,#ffc62e 48%,#ee9405);color:#3a2000}
 #tc .tc-nav button[aria-current=true] .ic svg{stroke:#3a2000}
+
+/* Jonli tanga: suzadi, orqasida nur aylanadi, atrofida uchqunlar */
+.tc-coin{animation:tc-bob 3s ease-in-out infinite}
+@keyframes tc-bob{0%,100%{transform:translateY(5px) rotate(-1.5deg)}50%{transform:translateY(-8px) rotate(1.5deg) scale(1.02)}}
+.tc-rays{position:absolute;inset:-9%;z-index:-1;border-radius:50%;pointer-events:none;opacity:.5;background:repeating-conic-gradient(var(--ray) 0 7deg,#0000 7deg 24deg);-webkit-mask:radial-gradient(circle,#000 30%,#0000 70%);mask:radial-gradient(circle,#000 30%,#0000 70%);animation:tc-turn 18s linear infinite}
+@keyframes tc-turn{to{transform:rotate(360deg)}}
+.tc-orbit{position:absolute;inset:-2%;pointer-events:none;animation:tc-turn 7s linear infinite}
+.tc-orbit b{position:absolute;color:#fff3c0;font-size:18px;text-shadow:0 0 10px #ffd76a;animation:beat 1.4s ease-in-out infinite}
+.tc-orbit b:nth-child(1){left:50%;top:-2%}.tc-orbit b:nth-child(2){right:3%;top:70%;font-size:13px;animation-delay:.4s}.tc-orbit b:nth-child(3){left:2%;top:64%;font-size:22px;animation-delay:.8s}
+.tc-hero .coin3d{animation:float 3s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.tc-coin,.tc-rays,.tc-orbit,.tc-orbit b,.tc-hero .coin3d{animation:none}}

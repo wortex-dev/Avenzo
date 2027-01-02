@@ -74,19 +74,20 @@
   <section id="rewards" hidden>
     <h2 class="big center">Winter rewards</h2>
     <p class="sub" id="wallet"></p>
-    <button class="bizcard"><span data-i="horn"></span><b>Battleworld Business<small>Promote your channel or brand</small></b></button>
-    <h3>Frost shop</h3>
-    <div id="shop"></div>
-    <h3>Daily quests</h3>
-    <div id="quests"></div>
-    <h3>Power-ups</h3>
-    <button class="reward" id="gift"><span data-i="gift"></span><b>Gift box<small>Once a day: extra plays</small></b></button>
-    <button class="reward" id="ad"><span data-i="ticket"></span><b>+1 play<small>Watch a short ad</small></b></button>
-    <button class="reward" id="shield"><span data-i="shield"></span><b>Bomb shield<small>For your next Gift Catch</small></b></button>
-    <button class="reward" id="spinad"><span data-i="wheel"></span><b>Extra spin<small>Watch a short ad</small></b></button>
-    <button class="reward" id="boost"><span data-i="rocket"></span><b>x2 booster<small>Your next game counts double</small></b></button>
-    <button class="reward" id="hintad"><span data-i="wand"></span><b>Two 50/50 hints<small>For Brain Quiz and Emoji Riddle</small></b></button>
-    <button class="reward" id="share"><span data-i="horn"></span><b>Invite a friend<small>+1 play and 1 wheel spin when they join</small></b></button>
+    <div class="seg" id="rewseg"><button data-p="rw-free" aria-selected="true">Free</button><button data-p="rw-quest" aria-selected="false">Quests</button><button data-p="rw-shop" aria-selected="false">Shop ★</button></div>
+    <div class="panel" id="rw-free">
+      <button class="reward" id="share"><span data-i="horn"></span><b>Invite a friend<small>+1 play and 1 wheel spin when they join</small></b></button>
+      <button class="reward" id="gift"><span data-i="gift"></span><b>Gift box<small>Once a day: extra plays</small></b></button>
+      <button class="reward" id="boost"><span data-i="rocket"></span><b>x2 booster<small>Your next game counts double</small></b></button>
+      <button class="reward" id="spinad"><span data-i="wheel"></span><b>Extra spin<small>Watch a short ad</small></b></button>
+      <button class="reward" id="ad"><span data-i="ticket"></span><b>+1 play<small>Watch a short ad</small></b></button>
+      <button class="reward" id="shield"><span data-i="shield"></span><b>Bomb shield<small>For your next Gift Catch</small></b></button>
+      <button class="reward" id="hintad"><span data-i="wand"></span><b>Two 50/50 hints<small>For Brain Quiz and Emoji Riddle</small></b></button>
+    </div>
+    <div class="panel" id="rw-quest" hidden><div id="quests" class="panel"></div></div>
+    <div class="panel" id="rw-shop" hidden><div id="shop" class="panel"></div>
+      <button class="bizcard"><span data-i="horn"></span><b>Battleworld Business<small>Promote your channel or brand</small></b></button>
+    </div>
   </section>
 
   <section id="business" hidden>
